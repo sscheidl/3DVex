@@ -119,7 +119,9 @@ class Camera:
             code = error[0] if isinstance(error, list) and error else None
             text = error[1] if isinstance(error, list) and len(error) > 1 else error
             raise CameraError(f"Kamera meldet „{text}“ ({code}) bei {method}.", code)
-        result = answer.get("result", answer.get("results", []))
+        if "result" not in answer and "results" not in answer:
+            raise CameraError(f"Die Kamera hat {method} nicht bestätigt.")
+        result = answer.get("result", answer.get("results"))
         return result if isinstance(result, list) else [result]
 
     def refresh_apis(self):

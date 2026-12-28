@@ -92,6 +92,19 @@ Geprüft mit der echten DSC-RX100M4 per USB im Modus „PC-Fernbedienung“, Kam
 - **Oberfläche:** Bereiche Drehteller, Kamera, Position (Schrägansicht des Tellers) und Letztes Foto mit Beispieldaten per Screenshot kontrolliert.
 - **Nicht geprüft:** die Ordnerauswahl per Dialog, ein Rasterlauf mit echtem Motor und Kamera zusammen, lange Belichtungszeiten und ob die Kamera zusätzlich auf die Speicherkarte schreibt.
 
+### Korrekturen nach dem Codex-Prüfbericht am 28.12.2026
+
+Alle zehn Befunde aus `Codex-Pruefbericht-Kamera.md` sind bearbeitet. Geprüft wurde mit `python -B tests.py` (15 Tests mit Kamera- und Nano-Attrappen, alle bestanden). Die Kamera war dabei nicht angeschlossen.
+
+- **Bilder bleiben erhalten:** Vorhandene Dateien werden nie ersetzt, ein doppelter Name bekommt eine Nummer. Jedes Bild wird erst vollständig in eine Hilfsdatei geschrieben. Der Zielordner wird vor dem Auslösen auf Schreibbarkeit geprüft.
+- **Kein Foto ohne Bild:** Unvollständige Übertragungen, leere oder unbekannte Bilddaten, unverständliche Kamera-Antworten und ein fehlendes zweites Bild bei RAW + JPG sind Fehler und halten die Serie an. Über WLAN zählt nur eine bestätigte Aufnahme.
+- **Serie fortsetzen:** Die App merkt sich, welche Rasterpositionen schon fotografiert sind. Nach einem abgelehnten Fahrbefehl fährt **Start** nur weiter. Der Dateiname nennt die Rasterposition (`foto-004` ist Position 4), gezählt werden nur gespeicherte Fotos. **Null setzen** und ein neuer Zielordner beginnen eine neue Serie.
+- **Keine Hänger:** Jeder Kameraaufruf hat eine Zeitgrenze. Antwortet die Kamera nicht, meldet die App das und trennt die Kamera. Beim Schließen wartet das Fenster bis zu 30 Sekunden auf die laufende Aufnahme.
+- **Aufnahme und Fahrt:** **Auslösen** und **Fokussieren** sind gesperrt, solange der Teller fährt. Während einer Aufnahme startet keine Fahrt, **Stopp** bleibt erreichbar.
+- **Einstellungen:** Eine Einstellungsdatei mit falschen Werten verhindert den Start nicht mehr.
+- **EXE:** Neu gebaut (rund 19,5 MB), Start und Fenster geprüft.
+- **Nicht geprüft:** alles an der echten Kamera. Offen ist vor allem, ob die Größenangabe der Kamera zum übertragenen Bild passt und ob sich ISO AUTO per USB verlassen lässt. Vor der nächsten Serie deshalb ein Einzelfoto und einen kurzen Rasterlauf mit Kamera testen.
+
 ## Nächster Test mit Sony RX100 IV
 
 Für die Bildkontrolle reicht die vorhandene Vorschau **Letztes Foto**. Als Nächstes steht eine kurze automatische Aufnahmeserie mit der Sony per USB und dem montierten Drehteller an. Dabei prüfen, ob pro Rasterposition genau eine Aufnahme im Serienordner ankommt.

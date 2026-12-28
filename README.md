@@ -2,7 +2,7 @@
 
 Ein motorisierter Drehteller für die Photogrammetrie, der eine Sony RX100 IV an jeder Rasterposition auslöst. Ein Arduino Nano dreht den Teller mit einem 28BYJ-48-Schrittmotor, eine Windows-App steuert Teller und Kamera und holt die Bilder per USB auf den PC.
 
-Stand: früher Prototyp. Der Ablauf funktioniert am Schreibtisch, eine unabhängige Prüfung hat aber noch offene Fehler gefunden, siehe [Codex-Pruefbericht-Kamera.md](Codex-Pruefbericht-Kamera.md).
+Stand: früher Prototyp. Der Ablauf funktioniert am Schreibtisch. Die Befunde einer unabhängigen Prüfung ([Codex-Pruefbericht-Kamera.md](Codex-Pruefbericht-Kamera.md)) sind eingearbeitet und mit Attrappen getestet, der Test an der echten Kamera steht noch aus.
 
 ## Idee
 

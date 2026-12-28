@@ -56,7 +56,9 @@ def exposure_text(name, raw):
     numerator, denominator = raw >> 16, raw & 0xFFFF
     if not numerator or not denominator:
         return "BULB"
-    return f"1/{denominator // numerator}" if denominator > numerator else f"{numerator / denominator:g} s"
+    if denominator > numerator and denominator % numerator == 0:
+        return f"1/{denominator // numerator}"
+    return f"{numerator / denominator:.2g} s" if denominator > numerator else f"{numerator / denominator:g} s"
 
 
 def exposure_target(name, text):
@@ -66,6 +68,13 @@ def exposure_target(name, text):
     if name == "blende":
         return float(text) * 100
     return float(text[2:]) if text.startswith("1/") else 1 / float(text.split()[0])
+
+
+def write_safely(file, text):
+    """Ersetzt die Datei erst, wenn der neue Inhalt vollständig geschrieben ist."""
+    part = file.with_name(file.name + ".neu")
+    part.write_text(text, encoding="utf-8")
+    os.replace(part, file)
 
 
 def load_preview(files):
@@ -119,8 +128,11 @@ class Drehteller:
         self.camera_busy = False
         self.camera_events = queue.Queue()
         self.photos = 0
+        self.series = None      # Laufende Serie: Rasterpositionen, deren Foto schon gespeichert ist.
+        self.shot_position = None
+        self.closing = False
         self.settings = self.load_settings()
-        self.folder = Path(self.settings.get("ordner") or PHOTOS)
+        self.folder = Path(self.settings["ordner"]) if self.settings.get("ordner") else PHOTOS
         self.scan_folder = None
         self.preview_image = None
         self.wanted = None
@@ -365,7 +377,11 @@ class Drehteller:
             try:  # USB zuerst, sonst das WLAN der Kamera.
                 camera = UsbCamera.find()
                 if camera is not None:
-                    camera.set_format(chosen_format)
+                    try:
+                        camera.set_format(chosen_format)
+                    except BaseException:
+                        camera.close()  # Sonst belegt die offene Sitzung den nächsten Versuch.
+                        raise
                     return camera, None
             except CameraError as error:
                 usb_error = error
@@ -384,15 +400,19 @@ class Drehteller:
     def load_settings(self):
         try:
             settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
-            return settings if isinstance(settings, dict) else {}
         except (OSError, ValueError):
             return {}
+        if not isinstance(settings, dict):
+            return {}
+        # Nur Werte vom erwarteten Typ übernehmen, für alles andere gelten die Vorgaben.
+        return {key: value for key, value in settings.items()
+                if key in ("ordner", "format") and isinstance(value, str) and value.strip()}
 
     def save_settings(self):
         try:
             SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-            SETTINGS.write_text(json.dumps({"ordner": str(self.folder), "format": self.format.get()},
-                                           ensure_ascii=False, indent=1), encoding="utf-8")
+            write_safely(SETTINGS, json.dumps({"ordner": str(self.folder), "format": self.format.get()},
+                                              ensure_ascii=False, indent=1))
         except OSError:
             pass  # Ohne gespeicherte Einstellungen gelten beim nächsten Start die Vorgaben.
 
@@ -402,7 +422,7 @@ class Drehteller:
         if chosen:
             self.folder = Path(chosen)
             self.folder_text.set(str(self.folder))
-            self.scan_folder = None
+            self.scan_folder = self.series = None  # Eine unterbrochene Serie wird im neuen Ordner nicht fortgesetzt.
             self.save_settings()
 
     def apply_format(self):
@@ -423,19 +443,25 @@ class Drehteller:
         for name, raw in values.items():
             self.exposure[name].set(exposure_text(name, raw))
 
+    def table_resting(self):
+        """Wahr, wenn kein Teller verbunden ist oder er steht und keine Fahrt läuft."""
+        return self.info is None or (self.operation is None and self.state == "IDLE")
+
     def manual_shot(self):
-        if self.camera is not None and not self.camera_busy and self.operation != "scan":
+        if self.camera is not None and not self.camera_busy and self.table_resting():
             self.message.set("Löse aus …")
             self.shoot(self.folder / time.strftime("Foto-%Y%m%d-%H%M%S"))
 
     def manual_focus(self):
-        if self.camera is not None and not self.camera_busy and self.operation != "scan":
+        if self.camera is not None and not self.camera_busy and self.table_resting():
             self.message.set("Stelle scharf …")
             self.run_camera("focus", self.camera.focus)
 
     def shoot(self, target=None):
-        if target is None:
-            target = self.scan_folder / f"foto-{self.photos + 1:03d}"
+        self.shot_position = None
+        if target is None:  # Aufnahme der Serie: Der Name nennt die Rasterposition.
+            self.shot_position = self.index
+            target = self.scan_folder / f"foto-{self.index + 1:03d}"
         camera = self.camera
 
         def work():
@@ -446,6 +472,15 @@ class Drehteller:
 
     def camera_event(self, kind, result, error):
         self.camera_busy = False
+        if self.closing:
+            if kind == "connect" and not error:
+                self.camera = result[0]
+            self.finish_close()
+            return
+        if error and isinstance(self.camera, UsbCamera) and self.camera.closed:
+            self.camera = None  # Die Sitzung ist nach einem Hänger oder Abziehen verloren.
+            self.camera_state.set("Kamera nicht verbunden")
+            self.show_exposure(dict.fromkeys(self.exposure))
         if kind == "connect":
             if error:
                 self.camera_state.set("Kamera nicht verbunden")
@@ -462,7 +497,10 @@ class Drehteller:
                 self.message.set(error)
             else:
                 self.show_exposure(result)
-                if wanted and self.exposure[wanted[0]].get() != wanted[1]:
+                if wanted and wanted[0] == "iso" and self.exposure["iso"].get() == "AUTO":
+                    self.message.set("Die ISO-Automatik lässt sich per USB nicht verlassen. "
+                                     "Bitte an der Kamera einen festen ISO-Wert wählen.")
+                elif wanted and self.exposure[wanted[0]].get() != wanted[1]:
                     self.message.set(f"Die Kamera lässt {wanted[1]} hier nicht zu und steht auf "
                                      f"{self.exposure[wanted[0]].get() or 'unbekannt'}. Moduswahlrad auf M?")
                 elif wanted:
@@ -482,7 +520,9 @@ class Drehteller:
             if image is not None:
                 self.preview_image = ImageTk.PhotoImage(image)
                 self.preview.configure(image=self.preview_image, text="", width=0, height=0)
-            self.photos += 1
+            if self.series is not None and self.shot_position is not None:
+                self.series.add(self.shot_position)  # Auch nach Stopp: Dieses Bild liegt schon im Ordner.
+                self.photos = len(self.series)
             if self.operation == "scan":
                 self.message.set(f"Foto {self.photos} aufgenommen.")
                 self.send("NEXT")
@@ -491,6 +531,26 @@ class Drehteller:
         self.sync_controls()
 
     def close(self):
+        """Schließt erst, wenn der laufende Kameraauftrag beendet ist, spätestens nach 30 Sekunden."""
+        if self.closing:
+            return
+        self.closing = True
+        if self.operation == "scan":
+            self.operation = None
+        if self.camera_busy:
+            self.message.set("Warte auf die Kamera, dann schließt das Fenster …")
+            self.root.after(30000, self.finish_close)
+        else:
+            self.finish_close()
+
+    def finish_close(self):
+        if self.closing == "done":
+            return
+        self.closing = "done"
+        camera, self.camera = self.camera, None
+        if isinstance(camera, UsbCamera):
+            camera.close()
+            camera.thread.join(2.0)  # Die Kamera wird in ihrem eigenen Thread freigegeben.
         self.disconnect(self.root.destroy)
 
     def send(self, command):
@@ -522,6 +582,7 @@ class Drehteller:
         if configuration is None or not self.can_start():
             return
         self.zero_config = configuration
+        self.series = self.scan_folder = None
         self.operation = "configure"
         self.message.set("Setze Nullpunkt an der aktuellen Position …")
         self.send(f"GRID {configuration[0]} {configuration[1]}")
@@ -543,12 +604,20 @@ class Drehteller:
                 if self.camera is None or self.camera_busy:
                     self.message.set("Bitte zuerst die Kamera verbinden oder die Auslösung abwählen.")
                     return
+                if not self.send("STATUS"):  # Ohne Verbindung zum Teller kein Foto.
+                    return
                 self.operation = "scan"
-                self.photos = self.index  # Beim Fortsetzen zählen die bisherigen Positionen mit.
-                if self.index == 0 or self.scan_folder is None:
+                if self.series is None or self.scan_folder is None:
+                    self.series = set()
                     self.scan_folder = self.folder / time.strftime("Scan-%Y%m%d-%H%M%S")
-                self.message.set("Rasterlauf mit Kamera gestartet.")
-                self.shoot()
+                self.photos = len(self.series)
+                if self.index in self.series:  # Das Foto dieser Position gibt es schon: nur weiterfahren.
+                    self.message.set("Rasterlauf fortgesetzt.")
+                    self.send("NEXT")
+                    self.sync_controls()
+                else:
+                    self.message.set("Rasterlauf mit Kamera gestartet.")
+                    self.shoot()
                 return
             operation, command = ("run", "RUN") if mode == MODES[0] else ("next", "NEXT")
         elif mode == "Dauerlauf":
@@ -577,7 +646,8 @@ class Drehteller:
             self.sync_controls()
 
     def can_start(self):
-        return self.info is not None and self.operation is None and self.state == "IDLE" and self.last_status > 0
+        return (self.info is not None and self.operation is None and self.state == "IDLE"
+                and self.last_status > 0 and not self.camera_busy and not self.closing)
 
     def sync_controls(self):
         opened = self.port is not None
@@ -597,7 +667,8 @@ class Drehteller:
         for box in self.exposure_boxes.values():
             box.configure(state="readonly" if usable else "disabled")
         for button in (self.focus_button, self.shot_button):
-            button.configure(state="normal" if self.camera and not self.camera_busy and not scanning else "disabled")
+            button.configure(state="normal" if self.camera and not self.camera_busy and self.table_resting()
+                             else "disabled")
         mode = self.mode.get()
         self.unit.set({"Halbschritte": "Anzahl Schritte", "Umdrehungen": "Anzahl Runden"}.get(mode, "Anzahl"))
         self.count_entry.configure(state="normal" if mode in MODES[2:4] else "disabled")
@@ -633,7 +704,8 @@ class Drehteller:
             self.message.set("Nano wurde neu gestartet. Prüfe Verbindung …")
         elif line.startswith("READY "):
             self.message.set(f"Position {line[6:]} erreicht.")
-            if self.operation == "scan":
+            if self.operation == "scan" and line[6:].isdigit():
+                self.index = int(line[6:])  # Die Statusabfrage kann der Meldung hinterherhinken.
                 self.shoot()
             elif self.operation in ("zero", "next"):
                 self.operation = None
@@ -648,6 +720,7 @@ class Drehteller:
             if scanned and line == "DONE":
                 saved = f" Ordner: {self.scan_folder}" if isinstance(self.camera, UsbCamera) else ""
                 self.message.set(f"Rasterlauf abgeschlossen. {self.photos} Fotos aufgenommen.{saved}")
+                self.series = self.scan_folder = None
             if line == "STOPPED" and self.on_disconnected is not None:
                 self.finish_disconnect()
             else:
