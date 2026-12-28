@@ -1,0 +1,16 @@
+# Fremde Unterlagen und Downloads bleiben lokal (Rechte bei den jeweiligen Urhebern).
+Sony/
+Parts/
+Print/
+*.url
+
+# Aufnahmen und Videos
+*.mp4
+*.jpg
+*.arw
+
+# Build-Ergebnisse und Arbeitsordner. Die EXE liegt als Release auf GitHub.
+*.exe
+.build/
+.work/
+__pycache__/

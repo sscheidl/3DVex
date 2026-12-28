@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="780" viewBox="0 0 1240 780" role="img" aria-labelledby="title description" xml:lang="de">
+  <title id="title">Schaltbild für Nano V3, ULN2003 und 28BYJ-48</title>
+  <desc id="description">Draufsicht des Nano mit der USB-Buchse oben. D2, D3, D4 und D5 sind mit IN1, IN2, IN3 und IN4 des ULN2003 verbunden. Der fünfpolige Motorstecker steckt am ULN2003. Nano-GND, ULN2003-GND und Netzteil-Minus sind verbunden. Netzteil-Plus geht an den Plusanschluss der Treiberplatine.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #14283b; }
+    .heading { font-size: 34px; font-weight: 700; }
+    .subtitle { font-size: 20px; fill: #465e73; }
+    .device-name { font-size: 23px; font-weight: 700; }
+    .device-info { font-size: 16px; fill: #465e73; }
+    .label { font-size: 16px; font-weight: 600; }
+    .pin text { font-family: Consolas, monospace; font-size: 18px; fill: #42586a; }
+    .pin circle { fill: #fff; stroke: #889aa9; stroke-width: 2; }
+    .signal-pin text { fill: #07578f; font-weight: 700; }
+    .signal-pin circle { fill: #fff; stroke: #176eac; stroke-width: 3; }
+    .ground-pin text { fill: #25313d; font-weight: 700; }
+    .ground-pin circle { fill: #fff; stroke: #283747; stroke-width: 3; }
+    .positive-pin text { fill: #a22334; font-weight: 700; }
+    .positive-pin circle { fill: #fff; stroke: #b2283a; stroke-width: 3; }
+    .device { stroke-width: 1.8; }
+    .wires { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+    .signal { stroke: #176eac; }
+    .ground { stroke: #283747; }
+    .positive { stroke: #b2283a; }
+    .bundle { stroke: #596c7f; stroke-width: 5; }
+  </style>
+
+  <rect width="1240" height="780" fill="#ffffff"/>
+  <text x="56" y="58" class="heading">28BYJ-48 am Nano V3</text>
+  <text x="56" y="88" class="subtitle">Verdrahtung mit separater Motorversorgung</text>
+  <path d="M56 110H1184" stroke="#d7e1ea" stroke-width="1.5"/>
+
+  <!-- Die Module sind schematisch dargestellt; die Nano-Stiftleisten sind in physischer Reihenfolge. -->
+  <rect x="101" y="136" width="226" height="50" rx="8" fill="#f3f6f9" stroke="#a9bac8" class="device"/>
+  <text x="214" y="168" text-anchor="middle" class="label">PC / USB</text>
+  <rect x="56" y="221" width="316" height="492" rx="12" fill="#edf6fb" stroke="#87adc6" class="device"/>
+  <rect x="191" y="213" width="46" height="29" rx="4" fill="#e1e9ee" stroke="#607787" stroke-width="2"/>
+  <path d="M199 225H229" stroke="#607787" stroke-width="2"/>
+  <text x="214" y="322" text-anchor="middle" class="device-name">AZ-Nano V3</text>
+  <text x="214" y="350" text-anchor="middle" class="device-info">Draufsicht</text>
+  <rect x="176" y="381" width="76" height="65" rx="6" fill="#294a60"/>
+  <circle cx="185" cy="390" r="2.5" fill="#dbe8f0"/>
+  <text x="214" y="419" text-anchor="middle" fill="#ffffff" style="fill:#ffffff;font-size:15px;font-weight:600">328P</text>
+  <text x="214" y="477" text-anchor="middle" class="device-info">ATmega328P</text>
+  <text x="214" y="500" text-anchor="middle" class="device-info">CH340</text>
+
+  <rect x="591" y="294" width="304" height="319" rx="12" fill="#f1f7f5" stroke="#92b3a5" class="device"/>
+  <text x="619" y="336" class="device-name">ULN2003</text>
+  <text x="619" y="363" class="device-info">Anschlüsse nach Aufdruck</text>
+  <rect x="698" y="389" width="89" height="49" rx="5" fill="#314d47"/>
+  <path d="M697 396H690 M697 407H690 M697 418H690 M697 429H690 M788 396H795 M788 407H795 M788 418H795 M788 429H795" stroke="#6b8d82" stroke-width="2.5"/>
+  <text x="728" y="587" text-anchor="middle" class="label">− / GND</text>
+  <text x="821" y="587" text-anchor="middle" class="label" style="fill:#a22334">+ / VCC</text>
+
+  <rect x="1032" y="326" width="152" height="164" rx="12" fill="#f3f6f9" stroke="#a9bac8" class="device"/>
+  <text x="1108" y="362" text-anchor="middle" class="device-name" style="font-size:21px">28BYJ-48</text>
+  <circle cx="1108" cy="421" r="36" fill="#dce6ee" stroke="#647c8e" stroke-width="2"/>
+  <circle cx="1108" cy="421" r="18" fill="#f8fafc" stroke="#647c8e" stroke-width="2"/>
+  <path d="M1103 413h10v16h-10z" fill="#647c8e"/>
+
+  <rect x="968" y="621" width="216" height="104" rx="10" fill="#fff7f7" stroke="#d6adb1" class="device"/>
+  <text x="1010" y="655" class="device-name" style="font-size:20px">Motornetzteil</text>
+  <text x="1010" y="683" class="device-info">5 V DC</text>
+  <text x="418" y="436" class="label" style="fill:#07578f">Steuerleitungen</text>
+
+  <g class="wires">
+    <path d="M214 186V213" class="bundle" id="usb-to-nano"/>
+    <path d="M352 459H609" class="signal" id="D5-IN4"/>
+    <path d="M352 489H609" class="signal" id="D4-IN3"/>
+    <path d="M352 519H609" class="signal" id="D3-IN2"/>
+    <path d="M352 549H609" class="signal" id="D2-IN1"/>
+    <path d="M352 579H472V694H968" class="ground" id="nano-gnd-to-supply-minus"/>
+    <path d="M728 605V694" class="ground" id="uln-gnd-to-common-ground"/>
+    <path d="M821 605V655H968" class="positive" id="supply-plus-to-uln-vcc"/>
+    <path d="M883 410H1045" class="bundle" id="uln-to-motor-5-pole"/>
+  </g>
+  <circle cx="728" cy="694" r="5.5" fill="#283747"/>
+  <text x="720" y="727" text-anchor="middle" class="label">Gemeinsame Masse (GND)</text>
+  <text x="963" y="392" text-anchor="middle" class="label">5-polig</text>
+
+  <g id="motor-steckverbinder">
+    <rect x="864" y="396" width="30" height="28" rx="4" fill="#ffffff" stroke="#596c7f" stroke-width="2"/>
+    <path d="M872 402H885M872 406H885M872 410H885M872 414H885M872 418H885" stroke="#889aa9" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="1029" y="403" width="17" height="14" rx="3" fill="#ffffff" stroke="#596c7f" stroke-width="2"/>
+  </g>
+
+  <g id="nano-pinleisten">
+    <g class="pin">
+      <circle cx="77" cy="249" r="6.5"/>
+      <text x="97" y="255">D13</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="279" r="6.5"/>
+      <text x="97" y="285">3V3</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="309" r="6.5"/>
+      <text x="97" y="315">AREF</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="339" r="6.5"/>
+      <text x="97" y="345">A0</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="369" r="6.5"/>
+      <text x="97" y="375">A1</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="399" r="6.5"/>
+      <text x="97" y="405">A2</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="429" r="6.5"/>
+      <text x="97" y="435">A3</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="459" r="6.5"/>
+      <text x="97" y="465">A4</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="489" r="6.5"/>
+      <text x="97" y="495">A5</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="519" r="6.5"/>
+      <text x="97" y="525">A6</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="549" r="6.5"/>
+      <text x="97" y="555">A7</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="579" r="6.5"/>
+      <text x="97" y="585">5V</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="609" r="6.5"/>
+      <text x="97" y="615">RST</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="639" r="6.5"/>
+      <text x="97" y="645">GND</text>
+    </g>
+    <g class="pin">
+      <circle cx="77" cy="669" r="6.5"/>
+      <text x="97" y="675">VIN</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="249" r="6.5"/>
+      <text x="332" y="255" text-anchor="end">D12</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="279" r="6.5"/>
+      <text x="332" y="285" text-anchor="end">D11</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="309" r="6.5"/>
+      <text x="332" y="315" text-anchor="end">D10</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="339" r="6.5"/>
+      <text x="332" y="345" text-anchor="end">D9</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="369" r="6.5"/>
+      <text x="332" y="375" text-anchor="end">D8</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="399" r="6.5"/>
+      <text x="332" y="405" text-anchor="end">D7</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="429" r="6.5"/>
+      <text x="332" y="435" text-anchor="end">D6</text>
+    </g>
+    <g class="pin signal-pin">
+      <circle cx="352" cy="459" r="6.5"/>
+      <text x="332" y="465" text-anchor="end">D5</text>
+    </g>
+    <g class="pin signal-pin">
+      <circle cx="352" cy="489" r="6.5"/>
+      <text x="332" y="495" text-anchor="end">D4</text>
+    </g>
+    <g class="pin signal-pin">
+      <circle cx="352" cy="519" r="6.5"/>
+      <text x="332" y="525" text-anchor="end">D3</text>
+    </g>
+    <g class="pin signal-pin">
+      <circle cx="352" cy="549" r="6.5"/>
+      <text x="332" y="555" text-anchor="end">D2</text>
+    </g>
+    <g class="pin ground-pin">
+      <circle cx="352" cy="579" r="6.5"/>
+      <text x="332" y="585" text-anchor="end">GND</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="609" r="6.5"/>
+      <text x="332" y="615" text-anchor="end">RST</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="639" r="6.5"/>
+      <text x="332" y="645" text-anchor="end">RX0</text>
+    </g>
+    <g class="pin">
+      <circle cx="352" cy="669" r="6.5"/>
+      <text x="332" y="675" text-anchor="end">TX1</text>
+    </g>
+  </g>
+  <g id="uln-anschluesse">
+    <g class="pin signal-pin">
+      <circle cx="609" cy="459" r="6.5"/>
+      <text x="630" y="465">IN4</text>
+    </g>
+    <g class="pin signal-pin">
+      <circle cx="609" cy="489" r="6.5"/>
+      <text x="630" y="495">IN3</text>
+    </g>
+    <g class="pin signal-pin">
+      <circle cx="609" cy="519" r="6.5"/>
+      <text x="630" y="525">IN2</text>
+    </g>
+    <g class="pin signal-pin">
+      <circle cx="609" cy="549" r="6.5"/>
+      <text x="630" y="555">IN1</text>
+    </g>
+    <g class="pin ground-pin"><circle cx="728" cy="605" r="6.5"/></g>
+    <g class="pin positive-pin"><circle cx="821" cy="605" r="6.5"/></g>
+  </g>
+  <g id="netzteil-ausgang">
+    <g class="pin positive-pin"><circle cx="968" cy="655" r="6.5"/><text x="984" y="661">+</text></g>
+    <g class="pin ground-pin"><circle cx="968" cy="694" r="6.5"/><text x="984" y="700">−</text></g>
+  </g>
+</svg>
