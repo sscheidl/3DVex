@@ -26,7 +26,7 @@ from texte import LANGUAGES, MANUAL, MIT, NOTICE, tr, tr_error
 APP = "Scan-Ninja 3D"
 VERSION = "0.2.0"
 DEVELOPER = "sscheidl"
-REPO = "https://github.com/sscheidl/drehteller-scanner"
+REPO = "https://github.com/sscheidl/3DVex"
 # In der EXE liegen die Beigaben im Entpackordner von PyInstaller.
 ASSETS = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "assets"
 
