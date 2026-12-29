@@ -1,86 +1,88 @@
-# Prüfbericht zur Kamera-Anbindung der Drehteller-App
+# Review report on the camera integration of the turntable app
 
-Vor einer unbeaufsichtigten Aufnahmeserie sollten das Überschreiben vorhandener Bilder, die Erfolgsprüfung nach einer Aufnahme und das Schließen während der Übertragung behoben werden. Im Test mit Attrappen konnte die App vorhandene Bilder überschreiben, eine Aufnahme ohne Bild als Erfolg zählen und einen Kameraaufruf nach dem Ende des USB-Threads hängen lassen.
+> Note on paths: at the time of this review the app folder was called `DrehtellerApp`. It has since been renamed to `Scan-Ninja-3D`, and the file references below use the current folder name. Line numbers refer to the code as it was at the time of the review.
 
-Geprüft wurden der aktuelle Python-Quellcode der App, der USB- und WLAN-Pfad und die für die Aufnahmeserie relevanten Antworten der Nano-Firmware. Die Nachstellungen liefen mit Python 3.12.10, simulierten Kamera- und Nano-Antworten und temporären Dateien unter `DrehtellerApp/.work`. Der echte Motor und die Kamera blieben unberührt. Es wurde ausschließlich dieser Bericht hinzugefügt.
+Before an unattended capture series, the overwriting of existing images, the success check after a shot and closing during a transfer should be fixed. In the test with mock objects the app was able to overwrite existing images, count a shot without an image as a success, and leave a camera call hanging after the USB thread had ended.
 
-## Hohe Schwere
+The review covered the current Python source code of the app, the USB and Wi-Fi paths, and the Nano firmware replies relevant to the capture series. The reproductions ran with Python 3.12.10, simulated camera and Nano replies, and temporary files under `DrehtellerApp/.work` (now `Scan-Ninja-3D/.work`). The real motor and the camera were not touched. Only this report was added.
 
-### 1. Wiederholen und Speichern kann vorhandene Bilder zerstören
+## High severity
 
-- **Stellen** `DrehtellerApp/sony_usb.py:329–341`, `DrehtellerApp/drehteller.py:436–443`, `:474–488`, `:542–551`.
-- **Nachgestellt.** Nach einer gespeicherten `foto-002.jpg` wird `NEXT` abgelehnt. Beim nächsten **Start** übernimmt die App wieder den unveränderten Nano-Index als Fotozähler und wählt erneut `foto-002`. `_fetch` ersetzt eine vorhandene `foto-002.jpg` ohne Rückfrage. In einer zweiten Nachstellung ließ der simulierte Datenträger zwei Bytes schreiben und meldete dann „Platte voll“. Die ältere JPEG-Datei war anschließend durch das Zwei-Byte-Fragment ersetzt. Bei einem fehlgeschlagenen RAW-Teil einer RAW+JPG-Aufnahme kann die Wiederholung ebenfalls schon gespeicherte Dateien ersetzen.
-- **Korrektur.** Pro Rasterposition festhalten, ob das Bild bereits gespeichert ist. Nach einem fehlgeschlagenen `NEXT` nur die Bewegung wiederholen. Neue Bilddaten in eine temporäre Datei im Zielordner schreiben und erst nach vollständiger Übertragung unter einem kollisionsfreien Namen veröffentlichen. Zielordner und Schreibbarkeit vor der Auslösung prüfen.
+### 1. Retrying and saving can destroy existing images
 
-### 2. USB-Teilübertragungen und leere Bildobjekte gelten als gespeichert
+- **Locations** `Scan-Ninja-3D/sony_usb.py:329–341`, `Scan-Ninja-3D/drehteller.py:436–443`, `:474–488`, `:542–551`.
+- **Reproduced.** After `foto-002.jpg` has been saved, `NEXT` is rejected. On the next **Start**, the app again takes the unchanged Nano index as the photo counter and chooses `foto-002` once more. `_fetch` replaces an existing `foto-002.jpg` without asking. In a second reproduction the simulated disk allowed two bytes to be written and then reported "disk full". The older JPEG file had then been replaced by the two-byte fragment. If the RAW part of a RAW+JPG shot fails, the retry can likewise replace files that have already been saved.
+- **Fix.** Record per grid position whether the image has already been saved. After a failed `NEXT`, repeat only the movement. Write new image data to a temporary file in the target folder and publish it under a collision-free name only after the transfer is complete. Check the target folder and its writability before triggering the shot.
 
-- **Stellen** `DrehtellerApp/sony_usb.py:250–277`, `:329–342`.
-- **Nachgestellt.** Der simulierte WPD-Treiber kündigt neun Bytes an, liefert drei und bestätigt das Transferende. `_read` gibt die drei Bytes ohne Längenprüfung zurück. Eine leere Objektinfo zusammen mit leeren Bilddaten erzeugte eine leere `.jpg` mit Erfolgsmeldung. Ein abgeschnittener RAW-Dateiname erzeugte eine falsche Endung. Bei einem Fehler in `READ_DATA` wird der bereits eröffnete Übertragungskontext nicht beendet. Der Schreibpfad wertet die vom Treiber gemeldete Zahl geschriebener Bytes ebenfalls nicht aus. [Microsoft zu WPD-Lesegrößen](https://learn.microsoft.com/en-us/windows/win32/wpd_sdk/wpd-command-mtp-ext-read-data), [Microsoft zum Transferende](https://learn.microsoft.com/en-us/windows/win32/wpd_sdk/wpd-command-mtp-ext-end-data-transfer), [Microsoft zu WPD-Schreibgrößen](https://learn.microsoft.com/en-us/windows/win32/wpd_sdk/wpd-command-mtp-ext-write-data)
-- **Korrektur.** Gemeldete Transfergröße und tatsächlich gelesene oder geschriebene Bytes abgleichen. Empfang bei Bedarf in Blöcken fortsetzen. Einen begonnenen Kontext auch beim Fehler abschließen. Objektinfo, Dateityp und Bildinhalt vor dem Speichern prüfen.
+### 2. Partial USB transfers and empty image objects count as saved
 
-### 3. Fehlerhafte Kameraantwort kann eine Rasterposition ohne Foto weiterschalten
+- **Locations** `Scan-Ninja-3D/sony_usb.py:250–277`, `:329–342`.
+- **Reproduced.** The simulated WPD driver announces nine bytes, delivers three and confirms the end of the transfer. `_read` returns the three bytes without a length check. An empty object info together with empty image data produced an empty `.jpg` with a success message. A truncated RAW file name produced a wrong extension. If an error occurs in `READ_DATA`, the transfer context that has already been opened is not ended. The write path also does not evaluate the number of bytes written as reported by the driver. [Microsoft on WPD read sizes](https://learn.microsoft.com/en-us/windows/win32/wpd_sdk/wpd-command-mtp-ext-read-data), [Microsoft on the end of a transfer](https://learn.microsoft.com/en-us/windows/win32/wpd_sdk/wpd-command-mtp-ext-end-data-transfer), [Microsoft on WPD write sizes](https://learn.microsoft.com/en-us/windows/win32/wpd_sdk/wpd-command-mtp-ext-write-data)
+- **Fix.** Compare the reported transfer size with the bytes actually read or written. Continue receiving in blocks where necessary. Close a context that has been started even in the event of an error. Check object info, file type and image content before saving.
 
-- **Stellen** `DrehtellerApp/sony_usb.py:44–77`, `:326–327`, `:357–364`, `DrehtellerApp/sony.py:105–123`, `:165–173`, `DrehtellerApp/drehteller.py:480–490`.
-- **Nachgestellt.** Ein unbekannter PTP-Typ oder eine zu kurze PTP-Zeichenkette vor `D215` verdeckt den Eintrag für das anstehende Bild. Das Ergebnis ist für `_pending` dasselbe wie ein gültiger Status ohne Bild. Liefert `_pending` beim Warten „Bild vorhanden“ und bei der nächsten Abfrage „kein Bild“, liefert `_take_picture` erfolgreich eine leere Liste. Im WLAN-Pfad genügte die HTTP-JSON-Antwort `{"id":1}` ohne `result` und ohne Fehler. Die App zählt sowohl ein leeres USB-Ergebnis als auch die scheinbare WLAN-Bestätigung als Foto und sendet im Rasterlauf `NEXT`.
-- **Korrektur.** Unvollständige Eigenschaftsantworten als Kamerafehler behandeln. Im USB-Pfad mindestens eine gültig gespeicherte Datei und beim gewählten Doppelformat beide Bildtypen bestätigen. Im WLAN-Pfad ein gültiges Aufnahmeergebnis verlangen. Erst danach Foto zählen und weiterfahren.
+### 3. A faulty camera reply can advance a grid position without a photo
 
-### 4. Kameraaufrufe können ohne Rückmeldung hängen bleiben
+- **Locations** `Scan-Ninja-3D/sony_usb.py:44–77`, `:326–327`, `:357–364`, `Scan-Ninja-3D/sony.py:105–123`, `:165–173`, `Scan-Ninja-3D/drehteller.py:480–490`.
+- **Reproduced.** An unknown PTP type or a PTP string that is too short ahead of `D215` hides the entry for the pending image. For `_pending` the result is the same as a valid status without an image. If `_pending` returns "image present" while waiting and "no image" on the next query, `_take_picture` successfully returns an empty list. In the Wi-Fi path, the HTTP JSON reply `{"id":1}` without `result` and without an error was sufficient. The app counts both an empty USB result and the apparent Wi-Fi confirmation as a photo and sends `NEXT` in the grid run.
+- **Fix.** Treat incomplete property replies as a camera error. In the USB path, confirm at least one validly saved file and, for the selected dual format, both image types. In the Wi-Fi path, require a valid capture result. Only then count the photo and move on.
 
-- **Stellen** `DrehtellerApp/sony_usb.py:121–154`, `:218–226`, `:344–364`, `DrehtellerApp/drehteller.py:334–346`, `:348–350`.
-- **Nachgestellt.** Während ein USB-Auftrag läuft, reiht `close()` das Ende-Signal ein. Ein zweiter Aufrufer sieht noch einen lebenden Thread und reiht seinen Auftrag hinter dem Ende-Signal ein. Der USB-Thread endet, der zweite Aufrufer bleibt in `answer.get()` hängen. Ebenfalls nachgestellt wurde die Vorschleife für alte Kameraobjekte. Bei dauerhaft gesetztem `D215` wurde selbst mit `timeout=0` weiter abgeholt und der Auslöser blieb unerreicht.
-- **Aus dem Code geschlossen.** Auch ein blockierendes WPD-`SendCommand` kann die App ohne Rückmeldung lassen. Das Zeitlimit der Aufnahme wird erst nach dem Auslösen gesetzt und kann einen einzelnen Treiberaufruf nicht unterbrechen. Bleibt das Kameraereignis aus, bleibt `camera_busy` gesetzt und **Kamera trennen** deaktiviert.
-- **Korrektur.** Neue Aufträge ab Beginn des Schließens unterbinden und wartenden Aufrufern einen Fehler zustellen. Auf ein Auftragsergebnis nur begrenzt warten und dessen Ablauf in der Oberfläche behandeln. Zeit- oder Mengenlimits für das Abholen alter und neuer Kameraobjekte vorsehen. Nach einem nicht beendbaren Treiberaufruf die betroffene Sitzung sperren und den Verbindungsfehler anzeigen.
+### 4. Camera calls can hang without any feedback
 
-### 5. Das Fenster kann während einer Aufnahme oder eines Speichervorgangs schließen
+- **Locations** `Scan-Ninja-3D/sony_usb.py:121–154`, `:218–226`, `:344–364`, `Scan-Ninja-3D/drehteller.py:334–346`, `:348–350`.
+- **Reproduced.** While a USB job is running, `close()` enqueues the end signal. A second caller still sees a live thread and enqueues its job behind the end signal. The USB thread ends, and the second caller stays stuck in `answer.get()`. The preliminary loop for old camera objects was also reproduced. With `D215` permanently set, fetching continued even with `timeout=0`, and the shutter release was never reached.
+- **Inferred from the code.** A blocking WPD `SendCommand` can also leave the app without feedback. The capture timeout is only set after the shutter is released and cannot interrupt a single driver call. If the camera event fails to arrive, `camera_busy` remains set and **Disconnect camera** remains disabled.
+- **Fix.** Refuse new jobs once closing has begun and deliver an error to waiting callers. Wait for a job result only for a limited time and handle its expiry in the user interface. Provide time or count limits for fetching old and new camera objects. After a driver call that cannot be terminated, lock the affected session and show the connection error.
 
-- **Stellen** `DrehtellerApp/drehteller.py:301–317`, `:334–346`, `:493–494`, `DrehtellerApp/sony_usb.py:81–85`.
-- **Nachgestellt.** Mit `camera_busy=True` führt das Schließen des Fensters bis zu `destroy()`, ohne die Kamera zu schließen oder das Ergebnis des Auftrags abzuwarten. Über dieselbe Aktion wartet die App beim angeschlossenen Nano nur auf den Ablauf der seriellen Trennung. Beide Kamerathreads sind als Daemon gestartet.
-- **Aus dem Code geschlossen.** Wird der Prozess beim Schreiben einer Bilddatei beendet, kann ein Fragment zurückbleiben. Ob die Sony in diesem Moment noch eine weitere Kopie hat, wurde am Gerät nicht geprüft.
-- **Korrektur.** Beim Fensterschließen die Serie stoppen und den laufenden Kameraauftrag bis zu einem definierten Abschluss oder einer angezeigten Zeitgrenze behandeln. Die Kamera im zugehörigen Thread freigeben. Die Dateispeicherung mit der Korrektur aus Befund 1 gegen Abbruch absichern.
+### 5. The window can close during a shot or a save operation
 
-## Mittlere Schwere
+- **Locations** `Scan-Ninja-3D/drehteller.py:301–317`, `:334–346`, `:493–494`, `Scan-Ninja-3D/sony_usb.py:81–85`.
+- **Reproduced.** With `camera_busy=True`, closing the window proceeds all the way to `destroy()` without closing the camera or waiting for the result of the job. Through the same action, with the Nano connected, the app only waits for the serial disconnect to complete. Both camera threads are started as daemons.
+- **Inferred from the code.** If the process is terminated while an image file is being written, a fragment can be left behind. Whether the Sony still holds another copy at that moment was not checked on the device.
+- **Fix.** When the window is closed, stop the series and handle the running camera job until a defined completion or a displayed time limit. Release the camera in its own thread. Protect file saving against interruption with the fix from finding 1.
 
-### 6. Start an einer späteren Rasterposition zählt unaufgenommene Fotos mit
+## Medium severity
 
-- **Stellen** `DrehtellerApp/drehteller.py:530–553`, `:436–438`, `:641–650`.
-- **Nachgestellt.** Nach manuellen Einzelschritten steht ein noch nicht fotografierter Teller an Index 3. **Start** mit automatischer Auslösung legt einen neuen Serienordner an, zählt vor der ersten Aufnahme bereits drei Fotos und verwendet für das erste Bild `foto-004`. Die Abschlussmeldung zählt damit Bilder mit, die zu dieser Serie nie gespeichert wurden. Die Ordnerauswahl setzt während einer Unterbrechung zusätzlich `scan_folder` zurück, während der Positionsindex erhalten bleibt.
-- **Korrektur.** Einen Fortsetzungszustand nur für eine tatsächlich gestartete Serie und deren Zielordner führen. Die Zahl gespeicherter Fotos getrennt vom Nano-Index zählen. Einen neuen vollständigen Scan nach `ZERO` beginnen oder einen bewusst gestarteten Teillauf als solchen zählen.
+### 6. Starting at a later grid position counts photos that were never taken
 
-### 7. Manuelle Aufnahme und Tellerfahrt können gleichzeitig beginnen
+- **Locations** `Scan-Ninja-3D/drehteller.py:530–553`, `:436–438`, `:641–650`.
+- **Reproduced.** After manual single steps, a platter that has not yet been photographed is at index 3. **Start** with automatic triggering creates a new series folder, already counts three photos before the first shot, and uses `foto-004` for the first image. The final message therefore includes images that were never saved for this series. In addition, selecting a folder during an interruption resets `scan_folder`, while the position index is retained.
+- **Fix.** Keep a resume state only for a series that was actually started, and for its target folder. Count the number of saved photos separately from the Nano index. Begin a new complete scan after `ZERO`, or count a deliberately started partial run as such.
 
-- **Stellen** `DrehtellerApp/drehteller.py:426–429`, `:530–569`, `:579–600`.
-- **Nachgestellt.** Ein `JOG` wurde aus der App gesendet, während `camera_busy` für ein laufendes manuelles Foto gesetzt war. Umgekehrt löste **Auslösen** bei `operation="run"` und `state="MOVING"` die Kameraaktion aus. Bei längerer Belichtung kann der Teller folglich während der Aufnahme fahren. Die automatische Serie ist davon im nachgestellten Normalablauf nicht betroffen.
-- **Korrektur.** Einen neuen manuellen Auslösevorgang bei aktivem oder sich beruhigendem Teller sperren. Bewegungsbefehle während der laufenden Aufnahme zurückweisen. **Stopp** soll erreichbar bleiben.
+### 7. Manual shot and platter movement can begin at the same time
 
-### 8. Fehlschlag bei der Formatwahl lässt eine offene USB-Sitzung zurück
+- **Locations** `Scan-Ninja-3D/drehteller.py:426–429`, `:530–569`, `:579–600`.
+- **Reproduced.** A `JOG` was sent from the app while `camera_busy` was set for a manual photo in progress. Conversely, with `operation="run"` and `state="MOVING"`, **Shoot** triggered the camera action. With a longer exposure the platter can therefore move during the shot. The automatic series is not affected by this in the reproduced normal sequence.
+- **Fix.** Block a new manual shot while the platter is active or settling. Reject movement commands while a shot is in progress. **Stop** should remain reachable.
 
-- **Stelle** `DrehtellerApp/drehteller.py:348–382`.
-- **Nachgestellt.** `UsbCamera.find()` liefert eine geöffnete Kamera und der erste Aufruf `set_format()` scheitert. Die App sucht anschließend über WLAN. Auch wenn die WLAN-Suche scheitert, ruft sie für die geöffnete USB-Kamera kein `close()` auf. Der USB-Thread kann weiter warten und die Sitzung für den nächsten Verbindungsversuch belegen.
-- **Korrektur.** Die bereits geöffnete USB-Sitzung bei Initialisierungsfehlern vor dem Wechsel zu WLAN schließen oder die USB-Verbindung behalten und den Fehler der Formateinstellung gesondert melden.
+### 8. A failed format selection leaves an open USB session behind
 
-### 9. Gültiges JSON mit falschen Feldtypen verhindert den Start
+- **Location** `Scan-Ninja-3D/drehteller.py:348–382`.
+- **Reproduced.** `UsbCamera.find()` returns an opened camera and the first call to `set_format()` fails. The app then searches via Wi-Fi. Even if the Wi-Fi search fails, it does not call `close()` for the opened USB camera. The USB thread can keep waiting and occupy the session for the next connection attempt.
+- **Fix.** On initialisation errors, close the already opened USB session before switching to Wi-Fi, or keep the USB connection and report the format-setting error separately.
 
-- **Stellen** `DrehtellerApp/drehteller.py:122–140`, `:384–398`.
-- **Nachgestellt.** Mit `{"ordner":42}` wirft `Path()` einen `TypeError`. Mit `{"format":[]}` scheitert die Prüfung gegen `FORMATS` ebenfalls mit `TypeError`. Die App beendet die Initialisierung vor dem Aufbau des Fensters. Syntaktisch kaputtes JSON fällt dagegen auf die Standardeinstellungen zurück.
-- **Korrektur.** `ordner` und `format` beim Laden einzeln validieren und für ungültige Werte die Vorgaben verwenden. Einstellungen zuerst in eine temporäre Datei schreiben und dann ersetzen, damit ein abgebrochener Schreibvorgang die bisherigen Daten nicht beschädigt.
+### 9. Valid JSON with wrong field types prevents start-up
 
-### 10. ISO-Automatik lässt sich in der Oberfläche nicht verlassen und Bruchzeiten werden falsch angezeigt
+- **Locations** `Scan-Ninja-3D/drehteller.py:122–140`, `:384–398`.
+- **Reproduced.** With `{"ordner":42}`, `Path()` raises a `TypeError`. With `{"format":[]}`, the check against `FORMATS` likewise fails with a `TypeError`. The app ends initialisation before the window is built. Syntactically broken JSON, by contrast, falls back to the default settings.
+- **Fix.** Validate `ordner` and `format` individually on loading and use the defaults for invalid values. Write settings to a temporary file first and then replace, so that an interrupted write does not damage the existing data.
 
-- **Stellen** `DrehtellerApp/sony_usb.py:29–34`, `:303–324`, `DrehtellerApp/drehteller.py:39–68`, `:459–467`.
-- **Nachgestellt.** Für einen aktuellen ISO-Wert `AUTO` wird die Wahl `400` angenommen, `_set_exposure` beendet sich jedoch vor dem ersten Kamerabefehl. Die Meldung verweist allgemein auf den Modus M, auch wenn M bereits eingestellt ist. Der Testwert `5/13 s` (rund 0,385 s) wird durch Ganzzahldivision als `1/2` angezeigt, während die Vergleichsfunktion mit dem korrekten Verhältnis rechnet. Ob genau dieser Bruch am konkreten Gerät vorkommt, wurde nicht geprüft.
-- **Korrektur.** Bei ISO `AUTO` einen Hinweis zum Umschalten an der Kamera anzeigen, bis ein funktionierender Befehl für den Wechsel bestätigt ist. Belichtungszeiten als korrekten gekürzten Bruch oder Dezimalwert darstellen.
+### 10. ISO auto cannot be left from the user interface, and fractional shutter speeds are displayed incorrectly
 
-## Prüfungen ohne weiteren Befund
+- **Locations** `Scan-Ninja-3D/sony_usb.py:29–34`, `:303–324`, `Scan-Ninja-3D/drehteller.py:39–68`, `:459–467`.
+- **Reproduced.** With a current ISO value of `AUTO`, the selection `400` is accepted, but `_set_exposure` exits before the first camera command. The message refers generally to mode M, even if M is already set. The test value `5/13 s` (about 0.385 s) is displayed as `1/2` because of integer division, while the comparison function calculates with the correct ratio. Whether exactly this fraction occurs on the actual device was not checked.
+- **Fix.** With ISO `AUTO`, show a hint to switch on the camera until a working command for the change has been confirmed. Display shutter speeds as a correctly reduced fraction or as a decimal value.
 
-- Der simulierte Drei-Positionen-Scan ab `READY 0` löste dreimal aus, sendete dreimal `NEXT` und meldete nach `DONE` drei Fotos. Ein Kamerafehler vor der bestätigten Aufnahme hielt den Scan an. **Start** versuchte dieselbe Position erneut.
-- Nach **Stopp**, `BOOT` und getrenntem Nano löste ein verspätetes Ergebnis des unterbrochenen Scans keinen weiteren `NEXT`-Befehl aus.
-- Ein sofort zurückgemeldeter simulierter USB-Gerätefehler wurde in einen `CameraError` übersetzt. Der USB-Thread nahm danach weitere Aufträge an. Die App meldete im simulierten Scan den Fehler und hielt die Serie an.
-- Ein fehlender Zielordner wurde beim ersten Speichern angelegt. Ein gewöhnlicher Schreibfehler wurde gemeldet. Die Folgen für zu diesem Zeitpunkt bereits übertragene Bilddaten stehen in Befund 1 und 2.
-- Der WLAN-Pfad wechselte bei `40403` von `actTakePicture` zu `awaitTakePicture`. Der Code beendet die Belichtungsverstellung bei einem stabil unveränderten Wert, einem übersprungenen Ziel oder spätestens nach 80 Iterationen, sofern die Treiberaufrufe zurückkehren.
+## Checks without further findings
 
-## Am Aufbau noch zu prüfen
+- The simulated three-position scan from `READY 0` triggered three times, sent `NEXT` three times and reported three photos after `DONE`. A camera error before the confirmed shot halted the scan. **Start** retried the same position.
+- After **Stop**, `BOOT` and a disconnected Nano, a late result from the interrupted scan did not trigger another `NEXT` command.
+- A simulated USB device error reported back immediately was translated into a `CameraError`. The USB thread accepted further jobs afterwards. In the simulated scan the app reported the error and halted the series.
+- A missing target folder was created on the first save. An ordinary write error was reported. The consequences for image data already transferred at that point are described in findings 1 and 2.
+- The Wi-Fi path switched from `actTakePicture` to `awaitTakePicture` on `40403`. The code ends the exposure adjustment on a stably unchanged value, a skipped target, or after 80 iterations at the latest, provided the driver calls return.
 
-- Echtgerät während des Auslösens, Abholens und Verstellens abziehen. Zeit bis zur Fehlermeldung, Freigabe des WPD-Kontexts und Wiederanmeldung prüfen.
-- Tatsächliche WPD-Antworten bei Teilübertragungen, Sony-Eigenschaftsdaten für ISO `AUTO` und `BULB`, lange Belichtungen sowie den Abstand zwischen JPEG- und RAW-Objekt prüfen. Ermitteln, wann die Kamera ein übertragenes Objekt aus ihrem Puffer entfernt und ob es zusätzlich auf der Speicherkarte liegt.
-- Einen kurzen automatischen Rasterlauf mit echter Sony, Nano und montiertem Teller sowie das Schließen während eines echten Dateitransfers prüfen.
-- WLAN-Erkennung und Aufnahmebestätigung an der tatsächlichen RX100 IV sowie die Rechteprüfung mit einem real schreibgeschützten oder vollen Zielmedium prüfen. Die Fehlerpfade der Dateispeicherung wurden hier durch Attrappen geprüft.
+## Still to be checked on the actual setup
+
+- Unplug the real device during triggering, fetching and adjusting. Check the time until the error message, the release of the WPD context, and re-login.
+- Check actual WPD replies on partial transfers, Sony property data for ISO `AUTO` and `BULB`, long exposures, and the gap between the JPEG and the RAW object. Determine when the camera removes a transferred object from its buffer and whether it is additionally stored on the memory card.
+- Check a short automatic grid run with the real Sony, the Nano and the mounted platter, as well as closing during a real file transfer.
+- Check Wi-Fi discovery and capture confirmation on the actual RX100 IV, as well as the permission check with a target medium that is really write-protected or full. The error paths of file saving were checked here using mock objects.

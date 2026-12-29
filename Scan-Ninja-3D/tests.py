@@ -474,6 +474,34 @@ def test_formatfehler_schliesst_usb_sitzung():
     root.destroy()
 
 
+def test_sprache_und_farbschema_umschalten():
+    root, app, nano = app_with_nano(3)
+    assert app.auto_shoot.get() and app.mode.get() == "Rasterlauf"
+    app.set_options("en", "dunkel")
+    assert app.mode.get() == "Grid run" and app.direction.get() == "Clockwise", app.mode.get()
+    assert app.connection.get() == "COMX · Ready" and str(app.connect_button["text"]) == "Disconnect"
+    assert str(app.dial["background"]) == drehteller.THEMES["dunkel"]["paper"]
+    saved = json.loads(drehteller.SETTINGS.read_text(encoding="utf-8"))
+    assert (saved["sprache"], saved["design"]) == ("en", "dunkel"), saved
+    app.show_options()
+    app.show_help()
+    root.update()
+    app.auto_shoot.set(True)
+    app.start()               # Der Rasterlauf funktioniert auch mit englischer Anzeige.
+    pump(root, lambda: app.message.get().startswith("Grid run finished"), text="Grid run")
+    assert app.camera.targets == ["foto-001", "foto-002", "foto-003"] and "3 photos" in app.message.get()
+    english = drehteller.tr_error("Die Übertragung von der Kamera brach nach 3 von 64 Bytes ab.")
+    assert english == "The transfer from the camera stopped after 3 of 64 bytes.", english
+    root.destroy()
+    root = tk.Tk()            # Der nächste Start übernimmt die gespeicherte Wahl.
+    app = drehteller.Drehteller(root)
+    assert drehteller.texte.language == "en" and app.theme == "dunkel" and app.mode.get() == "Grid run"
+    app.set_options("de", "hell")
+    assert app.mode.get() == "Rasterlauf" and drehteller.tr_error("x") == "x"
+    root.destroy()
+    drehteller.SETTINGS.unlink()
+
+
 def main():
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)

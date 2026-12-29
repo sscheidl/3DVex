@@ -1,53 +1,53 @@
-# Steuersoftware für den Photogrammetrie-Drehteller
+# Control software for the photogrammetry turntable
 
-Die erste Version positioniert den Drehteller an einem gleichmäßigen Winkelraster. Die Bedienung läuft über den seriellen Monitor. Ein Testlauf fährt eine komplette Runde ab, und im Einzelschritt wartet der Nano nach jeder Position auf den nächsten Befehl.
+The first version positions the turntable on a uniform angular grid. It is operated via the serial monitor. A test run covers one complete revolution, and in single-step mode the Nano waits for the next command after each position.
 
-## Ausgangsbasis
+## Starting point
 
-- AZ-Delivery Nano V3 mit ATmega328P und CH340. Der USB-Upload wurde mit **Arduino Nano → ATmega328P (Old Bootloader)** auf COM8 verifiziert.
-- Der [Motortest](NanoMotorTest/NanoMotorTest.ino) enthält die Halbschrittfolge für den 28BYJ-48. Die Pins **D2, D3, D4 und D5** führen zu **IN1, IN2, IN3 und IN4** am ULN2003. Das [Schaltbild](Schaltbild-Nano-ULN2003.png) zeigt die Variante mit separatem Motornetzteil. Eine kurze Motordrehung mit USB-Versorgung ist im [Testprotokoll](Nano-Testprotokoll.md#kurzer-motortest-über-usb) dokumentiert.
-- Die Software zählt ausgegebene Schritte. Eine feste Zeigermarke am Gehäuse und ein Strich am Teller dienen zum manuellen Nullsetzen und zum Prüfen der Wiederholbarkeit. Schrittverluste müssen am Aufbau erkannt werden.
+- AZ-Delivery Nano V3 with ATmega328P and CH340. USB upload was verified with **Arduino Nano → ATmega328P (Old Bootloader)** on COM8.
+- The [motor test](NanoMotorTest/NanoMotorTest.ino) contains the half-step sequence for the 28BYJ-48. Pins **D2, D3, D4 and D5** go to **IN1, IN2, IN3 and IN4** on the ULN2003. The [wiring diagram](NanoMotorTest/Schaltbild-Nano-ULN2003.svg) shows the variant with a separate motor power supply. A short motor rotation with USB power is documented in the [test log](Nano-Testprotokoll.md#short-motor-test-over-usb).
+- The software counts the steps it has issued. A fixed pointer mark on the housing and a line on the platter are used for manual zeroing and for checking repeatability. Step loss has to be detected on the actual setup.
 
-## Startwerte
+## Initial values
 
-| Einstellung | Vorschlag für die erste Inbetriebnahme |
+| Setting | Proposal for first commissioning |
 | --- | --- |
-| Raster | 24 Positionen pro Runde, nominell 15° Abstand |
-| Halbschritte pro Umdrehung | 4113 für den montierten Teller, bestätigt im Vier-Runden-Test. |
-| Zeit pro Halbschritt | 5 ms für den ersten Test mit Tellerlast |
-| Beruhigungszeit | 1000 ms nach jeder Fahrt |
-| Drehrichtung | Das Raster immer in derselben Richtung anfahren, damit das Getriebespiel bei den Positionen möglichst gleich wirkt. |
+| Grid | 24 positions per revolution, nominally 15° apart |
+| Half steps per revolution | 4113 for the mounted platter, confirmed in the four-revolution test. |
+| Time per half step | 5 ms for the first test with platter load |
+| Settling time | 1000 ms after each move |
+| Direction of rotation | Always approach the grid in the same direction so that gear backlash affects the positions as equally as possible. |
 
-## Ablauf und Bedienung
+## Sequence and operation
 
-Nach dem Einschalten stehen alle vier ULN2003-Eingänge auf LOW. Für einen Rasterlauf richtet man den Teller an der Markierung aus und setzt Position 0 mit `ZERO`. Nach jeder Fahrt schaltet die Software die Spulen ab und wartet die Beruhigungszeit ab. Wenn sich der Teller dabei unter Last sichtbar verschiebt, wird das Halten mit bestromten Spulen gesondert geprüft.
+After power-on, all four ULN2003 inputs are LOW. For a grid run, align the platter with the mark and set position 0 with `ZERO`. After each move the software switches the coils off and waits for the settling time. If the platter visibly shifts under load while doing so, holding with energised coils will be tested separately.
 
-| Befehl | Verhalten |
+| Command | Behaviour |
 | --- | --- |
-| `JOG 100` | Gibt 100 Halbschritte in Rasterrichtung aus. Dient zum Ausrichten und Kalibrieren. Löscht die Freigabe für den bisherigen Rasterlauf. |
-| `ZERO` | Setzt bei stehendem Motor den Schrittzähler und den Rasterindex auf null. Nach der Beruhigungszeit meldet der Nano `READY 0`. |
-| `NEXT` | Fährt die nächste Rasterposition an. Nach der Beruhigungszeit folgt beispielsweise `READY 1`. |
-| `RUN` | Fährt die verbleibenden Positionen der Runde automatisch mit derselben Beruhigungszeit an. `READY` dient in diesem Modus als Fortschrittsmeldung. |
-| `STOP` | Bricht den Lauf ab und schaltet die Spulen sofort ab, sobald der Befehl empfangen und verarbeitet ist. Vor dem nächsten Rasterlauf wird neu ausgerichtet und genullt. |
-| `STATUS` | Meldet den Zustand, die seit `ZERO` ausgegebenen Halbschritte und die letzte erreichte Rasterposition, sofern gültig. |
+| `JOG 100` | Issues 100 half steps in the grid direction. Used for aligning and calibrating. Clears the enable for the previous grid run. |
+| `ZERO` | With the motor at standstill, sets the step counter and the grid index to zero. After the settling time the Nano reports `READY 0`. |
+| `NEXT` | Moves to the next grid position. After the settling time, `READY 1` follows, for example. |
+| `RUN` | Automatically moves to the remaining positions of the revolution with the same settling time. In this mode `READY` serves as a progress message. |
+| `STOP` | Aborts the run and switches the coils off immediately, as soon as the command has been received and processed. Before the next grid run the platter is realigned and zeroed. |
+| `STATUS` | Reports the state, the half steps issued since `ZERO`, and the last grid position reached, if valid. |
 
-Bei 24 Positionen sind die Punkte 0 bis 23 die Arbeitspositionen. Die nächste Fahrt bringt den Teller zur Startmarkierung zurück und meldet `DONE`.
+With 24 positions, points 0 to 23 are the working positions. The next move brings the platter back to the start mark and reports `DONE`.
 
-Hinweise zur Bedienung:
+Notes on operation:
 
-- **Serieller Monitor.** 115200 Baud und Zeilenende „Neue Zeile“ einstellen. Ohne Zeilenende wird kein Befehl ausgeführt, auch `STOP` nicht. Vor dem Einschalten der Motorversorgung prüfen, ob `STATUS` antwortet. Groß- und Kleinschreibung sowie Leerzeichen am Rand spielen keine Rolle.
-- **Marke anfahren.** Den Teller vor `ZERO` mit `JOG` in Rasterrichtung an die Marke fahren, zuletzt in kleinen Schritten. `ZERO` gleicht das Getriebespiel nicht aus. Nach dem Ausrichten von Hand steckt es in der ersten Fahrt.
-- **Marke nach `READY 0` prüfen.** `ZERO` bestromt den Motor für 5 ms und kann den Teller dabei um bis zu 0,35° bewegen, vor allem direkt nach dem Einschalten. Wurde die Marke mit `JOG` angefahren, bleibt dieser Sprung normalerweise aus.
+- **Serial monitor.** Set 115200 baud and the line ending "Newline". Without a line ending no command is executed, not even `STOP`. Before switching on the motor supply, check that `STATUS` answers. Upper and lower case as well as leading and trailing spaces do not matter.
+- **Approaching the mark.** Before `ZERO`, move the platter to the mark with `JOG` in the grid direction, finishing in small steps. `ZERO` does not compensate for gear backlash. After aligning by hand, the backlash ends up in the first move.
+- **Check the mark after `READY 0`.** `ZERO` energises the motor for 5 ms and can move the platter by up to 0.35° in the process, especially directly after power-on. If the mark was approached with `JOG`, this jump normally does not occur.
 
-## Umsetzung im Arduino-Sketch
+## Implementation in the Arduino sketch
 
-1. **Schrittausgabe.** Die acht Halbschrittmuster und die Pinbelegung aus `NanoMotorTest.ino` übernehmen. Motor und Befehle in `loop()` fortlaufend bedienen. Mit `micros()` die Zeit seit dem letzten Schritt prüfen und je Schleifendurchlauf höchstens einen Schritt ausgeben. Die Beruhigungspause ebenfalls per Zeitprüfung abbilden. So bleibt der Nano während einer Fahrt oder Pause für `STOP` und `STATUS` erreichbar.
-2. **Positionsrechnung.** Für Rasterindex `k` die Zielposition als `round(k × S / N)` in Halbschritten berechnen. `S` ist die kalibrierte Halbschrittzahl pro Tellerumdrehung, `N` die Anzahl der Positionen. Mit 32-Bit-Ganzzahlen rechnen und von der aktuellen Schrittposition bis zum Ziel fahren. Bei 4113 Halbschritten und 24 Positionen ergeben sich 15 Fahrten mit 171 und neun Fahrten mit 172 Halbschritten. Der letzte Zielwert ist genau 4113.
-3. **Zustand und serielle Schnittstelle.** Stillstand, Fahrt und Beruhigung unterscheiden. Einen Rasterlauf erst nach `ZERO` freigeben. Bewegungsbefehle während einer Fahrt zurückweisen, fehlerhafte Eingaben mit `ERR` beantworten und den Zeilenpuffer begrenzen. Ein Reset startet stets im Stillstand und erfordert ein neues `ZERO`.
+1. **Step output.** Take over the eight half-step patterns and the pin assignment from `NanoMotorTest.ino`. Service the motor and the commands continuously in `loop()`. Use `micros()` to check the time since the last step and issue at most one step per loop pass. Implement the settling pause by a time check as well. This keeps the Nano reachable for `STOP` and `STATUS` during a move or pause.
+2. **Position calculation.** For grid index `k`, calculate the target position as `round(k × S / N)` in half steps. `S` is the calibrated number of half steps per platter revolution, `N` the number of positions. Calculate with 32-bit integers and move from the current step position to the target. With 4113 half steps and 24 positions this gives 15 moves of 171 and nine moves of 172 half steps. The last target value is exactly 4113.
+3. **State and serial interface.** Distinguish between standstill, moving and settling. Enable a grid run only after `ZERO`. Reject movement commands during a move, answer invalid input with `ERR`, and limit the line buffer. A reset always starts at standstill and requires a new `ZERO`.
 
-## Inbetriebnahme und Abnahme
+## Commissioning and acceptance
 
-1. **Motor auf dem Tisch.** Mit dem bestehenden Motortest eine gleichmäßige Vierteldrehung und Rückfahrt beobachten. Erst danach den Teller ankoppeln.
-2. **Schritte pro Tellerumdrehung messen.** Bei montiertem Teller die Markierung ausrichten, `ZERO` senden und in derselben Richtung über mehrere vollständige Umdrehungen fahren. Die letzten Schritte bis zur Deckung der Markierungen mit kleinen `JOG`-Befehlen ergänzen. Die mit `STATUS` gemeldeten Gesamtschritte durch die Zahl der Umdrehungen teilen und den gerundeten Wert als `S` eintragen.
-3. **Raster unter typischer Last prüfen.** Mindestens drei vollständige 24er-Runden abfahren. Gleichmäßige Bewegung, Stillstand an den Positionen und die Rückkehr zur Startmarke je Runde protokollieren. Als erstes Prüfziel dient eine Abweichung von höchstens 1° an der Startmarke. Den endgültigen Grenzwert nach dem Aufbau festlegen.
-4. **Bedienung prüfen.** `STOP` während der Fahrt und während der Pause testen. Nach jeder Einzelfahrt soll `READY` folgen. `RUN` soll nach einer Runde mit `DONE` stehen bleiben. Nach einem Reset soll der Teller bis zum ersten gültigen Bewegungsbefehl stillstehen.
+1. **Motor on the bench.** Using the existing motor test, observe a smooth quarter turn and return. Only then couple the platter.
+2. **Measure steps per platter revolution.** With the platter mounted, align the mark, send `ZERO`, and move in the same direction over several complete revolutions. Add the final steps until the marks coincide with small `JOG` commands. Divide the total steps reported by `STATUS` by the number of revolutions and enter the rounded value as `S`.
+3. **Check the grid under a typical load.** Run at least three complete 24-position revolutions. Log smooth movement, standstill at the positions, and the return to the start mark for each revolution. The first test target is a deviation of at most 1° at the start mark. Define the final limit after the build.
+4. **Check operation.** Test `STOP` during a move and during the pause. `READY` should follow after every single move. `RUN` should stop with `DONE` after one revolution. After a reset the platter should stay still until the first valid movement command.

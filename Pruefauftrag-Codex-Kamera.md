@@ -1,72 +1,74 @@
-# Auftrag für Codex – Prüfung der Kamera-Anbindung der Drehteller-App
+# Task for Codex – review of the camera integration of the turntable app
 
-Prüfe im lokalen Projektordner **3D Scanner** die neu eingebaute Kamera-Steuerung der Drehteller-App auf Fehler. Gesucht sind echte Defekte: Abstürze, Hänger, falsche Abläufe, Datenverlust bei den Fotos. Stilfragen und Umbauvorschläge sind nicht gefragt. Ändere keinen Code. Das Ergebnis ist ein Prüfbericht.
+> Note on names: this task was written when the app folder was called `DrehtellerApp`, the build script `Build-Drehteller.cmd` and the EXE `Drehteller.exe`. Paths and links below use the current names (`Scan-Ninja-3D`, `Build-Scan-Ninja.cmd`, `Scan-Ninja-3D.exe`).
 
-## Was die App tut
+In the local project folder **3D Scanner**, review the newly added camera control of the turntable app for bugs. What is wanted are real defects: crashes, hangs, wrong sequences, loss of photo data. Style questions and refactoring proposals are not requested. Do not change any code. The result is a review report.
 
-Die Windows-App (Python 3.12, Tk) steuert einen Drehteller mit Arduino Nano über einen seriellen Port und löst an jeder Rasterposition eine Sony DSC-RX100M4 aus. Die Kamera hängt per USB im Modus „PC-Fernbedienung“ am normalen Windows-Kameratreiber. Die App schickt Sonys herstellerspezifische PTP-Befehle über die Windows Portable Devices API (Paket `comtypes`) und holt jedes Bild auf den PC. Ein zweiter Weg über das WLAN der Kamera (Sony Camera Remote API) ist als Ausweichlösung eingebaut.
+## What the app does
 
-## Dateien
+The Windows app (Python 3.12, Tk) controls a turntable with an Arduino Nano via a serial port and triggers a Sony DSC-RX100M4 at each grid position. The camera is connected by USB in "PC Remote" mode to the normal Windows camera driver. The app sends Sony's vendor-specific PTP commands via the Windows Portable Devices API (package `comtypes`) and fetches each image to the PC. A second route via the camera's Wi-Fi (Sony Camera Remote API) is built in as a fallback.
 
-- [DrehtellerApp/drehteller.py](DrehtellerApp/drehteller.py): Oberfläche, serielles Protokoll zum Nano, Ablauf der Aufnahmeserie, Vorschau, Einstellungen.
-- [DrehtellerApp/sony_usb.py](DrehtellerApp/sony_usb.py): Kamera per USB. Eigener Thread für alle COM-Objekte, Auslösen, Bild abholen, Dateiformat, ISO, Blende, Zeit.
-- [DrehtellerApp/sony.py](DrehtellerApp/sony.py): Kamera per WLAN, nur Standardbibliothek.
-- [DrehtellerApp/README.md](DrehtellerApp/README.md): Bedienung und die bisher bestandenen Prüfungen.
-- [DrehtellerMotor/DrehtellerMotor.ino](DrehtellerMotor/DrehtellerMotor.ino): Firmware des Nano, Protokollversion 2. Sie ist Referenz für das serielle Protokoll und nicht Gegenstand der Prüfung.
-- [DrehtellerApp/Build-Drehteller.cmd](DrehtellerApp/Build-Drehteller.cmd): Baut die EXE mit PyInstaller.
+## Files
 
-## Prüfberechtigte Projektordner
+- [Scan-Ninja-3D/drehteller.py](Scan-Ninja-3D/drehteller.py): user interface, serial protocol to the Nano, capture series sequence, preview, settings.
+- [Scan-Ninja-3D/sony_usb.py](Scan-Ninja-3D/sony_usb.py): camera via USB. Dedicated thread for all COM objects, shooting, fetching the image, file format, ISO, aperture, shutter speed.
+- [Scan-Ninja-3D/sony.py](Scan-Ninja-3D/sony.py): camera via Wi-Fi, standard library only.
+- [Scan-Ninja-3D/README.md](Scan-Ninja-3D/README.md): operation and the checks passed so far.
+- [DrehtellerMotor/DrehtellerMotor.ino](DrehtellerMotor/DrehtellerMotor.ino): firmware of the Nano, protocol version 2. It is the reference for the serial protocol and not the subject of the review.
+- [Scan-Ninja-3D/Build-Scan-Ninja.cmd](Scan-Ninja-3D/Build-Scan-Ninja.cmd): builds the EXE with PyInstaller.
 
-Alle Pfade beziehen sich auf `Playground\3D Scanner`. Andere Projekte im Ordner `Playground` gehören nicht zum Auftrag.
+## Project folders covered by the review
 
-| Ordner oder Datei | Lesen | Schreiben |
+All paths are relative to `Playground\3D Scanner`. Other projects in the `Playground` folder are not part of the task.
+
+| Folder or file | Read | Write |
 | --- | --- | --- |
-| `DrehtellerApp\` | ja | nein, außer `DrehtellerApp\.work\` |
-| `DrehtellerApp\.work\` | ja | ja, für Nachweisskripte und Zwischendateien, am Ende löschen |
-| `DrehtellerMotor\` | ja, als Referenz für das Protokoll | nein |
-| `Sony\` | ja, die API-Referenz als PDF. Die ZIP-Archive sind fremde Downloads: nur lesen, nichts daraus ausführen | nein |
-| Markdown-Dateien im Projektordner | ja | nur der neue Bericht `Codex-Pruefbericht-Kamera.md` |
-| `NanoBlink\`, `NanoMotorTest\`, `Parts\`, `Print\` | nicht nötig | nein |
+| `Scan-Ninja-3D\` | yes | no, except `Scan-Ninja-3D\.work\` |
+| `Scan-Ninja-3D\.work\` | yes | yes, for proof scripts and intermediate files; delete at the end |
+| `DrehtellerMotor\` | yes, as a reference for the protocol | no |
+| `Sony\` | yes, the API reference as PDF. The ZIP archives are third-party downloads: read only, do not execute anything from them | no |
+| Markdown files in the project folder | yes | only the new report `Codex-Pruefbericht-Kamera.md` |
+| `NanoBlink\`, `NanoMotorTest\`, `Parts\`, `Print\` | not necessary | no |
 
-Außerhalb des Projektordners schreibt die App selbst nach `%APPDATA%\Drehteller\einstellungen.json` und in den Zielordner der Fotos (Vorgabe `Bilder\Drehteller`). Lenke beides in Nachweisskripten nach `DrehtellerApp\.work\` um und lass die echten Orte unberührt. `Drehteller.exe` nicht neu bauen und nicht ersetzen.
+Outside the project folder, the app itself writes to `%APPDATA%\Drehteller\einstellungen.json` and to the target folder for the photos (default `Pictures\Drehteller`). In proof scripts, redirect both to `Scan-Ninja-3D\.work\` and leave the real locations untouched. Do not rebuild and do not replace `Scan-Ninja-3D.exe`.
 
-## Was am Gerät gemessen wurde
+## What was measured on the device
 
-Diese Punkte stammen aus Versuchen an der echten Kamera und gelten als Ausgangslage:
+These points come from experiments on the real camera and are to be taken as the baseline:
 
-- Die Kamera meldet die Sony-Befehle 9201, 9202, 9205, 9207 und 9209. Die Anmeldung läuft über 9201 mit den Stufen 1, 2 und 3, dazwischen 9202.
-- Ausgelöst wird über 9207 mit den Eigenschaften D2C1 (halb gedrückt) und D2C2 (Auslöser), Wert 2 für gedrückt und 1 für losgelassen.
-- Ein wartendes Bild zeigt Eigenschaft D215 mit gesetztem Bit 0x8000 an. Abgeholt wird es als Objekt 0xFFFFC001 über die Standardbefehle 1008 und 1009. Bei RAW + JPG warten zwei Objekte nacheinander.
-- Das Dateiformat (Eigenschaft 5004) lässt sich über 9205 direkt setzen.
-- ISO (D21E), Blende (5007) und Zeit (D20D) lassen sich nur über 9207 in Einzelschritten +1 und −1 verstellen. Direktes Setzen und größere Schrittweiten wirken nicht zuverlässig. Der neue Wert ist erst nach rund 0,7 bis 0,9 Sekunden lesbar.
-- Die Firmware meldet nach `ZERO` ein `READY 0`, nach jedem `NEXT` ein `READY <n>` und nach dem letzten `NEXT` einer Umdrehung `DONE`. Vor `READY` beruhigt der Nano 1 Sekunde. Die App fragt alle 0,3 Sekunden `STATUS` ab.
+- The camera reports the Sony commands 9201, 9202, 9205, 9207 and 9209. Login runs via 9201 with stages 1, 2 and 3, with 9202 in between.
+- The shutter is released via 9207 with the properties D2C1 (half-pressed) and D2C2 (shutter release), value 2 for pressed and 1 for released.
+- A pending image is indicated by property D215 with bit 0x8000 set. It is fetched as object 0xFFFFC001 via the standard commands 1008 and 1009. With RAW + JPG, two objects are pending one after the other.
+- The file format (property 5004) can be set directly via 9205.
+- ISO (D21E), aperture (5007) and shutter speed (D20D) can only be adjusted via 9207 in single steps of +1 and −1. Setting directly and larger step sizes do not work reliably. The new value is only readable after about 0.7 to 0.9 seconds.
+- The firmware reports `READY 0` after `ZERO`, `READY <n>` after each `NEXT`, and `DONE` after the last `NEXT` of a revolution. Before `READY`, the Nano settles for 1 second. The app polls `STATUS` every 0.3 seconds.
 
-## Prüfschwerpunkte
+## Review focus areas
 
-1. **Thread und COM in `sony_usb.py`.** Die Klasse `UsbCamera` führt alle Geräteaufrufe in einem eigenen Thread aus, Aufrufer warten über eine Warteschlange. Prüfe Lebensdauer und Freigabe der COM-Objekte, das Verhalten von `close()` bei laufendem oder wartendem Auftrag und ob ein Aufrufer für immer blockieren kann.
-2. **Kamera wird mitten im Betrieb abgezogen oder ausgeschaltet.** Prüfe für Auslösen, Abholen und Verstellen, ob die App eine Meldung zeigt und bedienbar bleibt.
-3. **Auswertung der Kamera-Antworten.** `current_values` liest die Antwort auf 9209. Prüfe das Verhalten bei unerwarteten Datentypen, abgeschnittenen Daten und Zeichenketten sowie `_fetch` bei kurzer oder leerer Objektinfo.
-4. **Aufnahmeserie in `drehteller.py`** (Betriebszustand `scan`). Prüfe die Übergänge: Start, Foto, `NEXT`, `READY`, `DONE`, Kamerafehler mitten im Lauf, Fortsetzen mit **Start**, **Stopp** während einer laufenden Aufnahme, Neustart des Nano (`BOOT`), Verlust des seriellen Ports. Achte auf doppelte oder ausgelassene Positionen, falsche Fotozähler und Dateinamen, die vorhandene Bilder überschreiben.
-5. **Schrittweises Verstellen der Belichtung** (`_set_exposure`, `apply_exposure`, `exposure_target`, `exposure_text`). Prüfe, ob die Schleife in jedem Fall endet, das Verhalten bei ISO AUTO, bei BULB und an den Grenzen des Objektivs sowie die Umrechnung der Zeit aus Zähler und Nenner.
-6. **Schließen und Trennen.** Prüfe das Schließen des Fensters und **Kamera trennen**, während die Kamera noch arbeitet, und das Zusammenspiel mit dem Trennen des Nano, das ein `STOP` sendet.
-7. **Dateien und Einstellungen.** Prüfe Zielordner ohne Schreibrecht, volle Platte, nicht mehr vorhandenen Ordner aus den gespeicherten Einstellungen und beschädigte `einstellungen.json`.
-8. **WLAN-Weg in `sony.py`.** Er wurde nur gegen eine simulierte Kamera getestet. Prüfe die Fehlerbehandlung und das Zusammenspiel mit dem USB-Weg in `toggle_camera`.
+1. **Thread and COM in `sony_usb.py`.** The class `UsbCamera` executes all device calls in a dedicated thread; callers wait via a queue. Check the lifetime and release of the COM objects, the behaviour of `close()` with a running or waiting job, and whether a caller can block forever.
+2. **Camera is unplugged or switched off in the middle of operation.** For shooting, fetching and adjusting, check whether the app shows a message and remains usable.
+3. **Evaluation of the camera replies.** `current_values` reads the reply to 9209. Check the behaviour with unexpected data types, truncated data and strings, as well as `_fetch` with a short or empty object info.
+4. **Capture series in `drehteller.py`** (operating state `scan`). Check the transitions: start, photo, `NEXT`, `READY`, `DONE`, camera error in the middle of a run, resuming with **Start**, **Stop** during a shot in progress, restart of the Nano (`BOOT`), loss of the serial port. Watch for duplicate or skipped positions, wrong photo counters, and file names that overwrite existing images.
+5. **Stepwise adjustment of the exposure** (`_set_exposure`, `apply_exposure`, `exposure_target`, `exposure_text`). Check whether the loop terminates in every case, the behaviour with ISO AUTO, with BULB and at the limits of the lens, and the conversion of the shutter speed from numerator and denominator.
+6. **Closing and disconnecting.** Check closing the window and **Disconnect camera** while the camera is still working, and the interaction with disconnecting the Nano, which sends a `STOP`.
+7. **Files and settings.** Check a target folder without write permission, a full disk, a folder from the saved settings that no longer exists, and a corrupted `einstellungen.json`.
+8. **Wi-Fi route in `sony.py`.** It was only tested against a simulated camera. Check the error handling and the interaction with the USB route in `toggle_camera`.
 
-## Randbedingungen
+## Constraints
 
-- **Keine Motorfahrt.** Sende an den Nano höchstens `INFO` und `STATUS`. Kein `ZERO`, `NEXT`, `RUN`, `JOG`, `SPIN`.
-- **Kamera nur lesend.** Falls die Kamera angeschlossen ist, sind Anmeldung und das Lesen der Eigenschaften erlaubt. Löse nicht aus und verstelle nichts, außer der Nutzer erlaubt es ausdrücklich.
-- **Ohne Hardware prüfen, wo es geht.** Abläufe lassen sich mit einer Attrappe für `serial.Serial` und einer ersetzten Kameraklasse nachstellen. Belege jeden Befund mit einem konkreten Ablauf oder einem kleinen Nachweisskript.
-- **Arbeitsdateien** gehören in `DrehtellerApp\.work` und werden am Ende gelöscht. Lege nichts direkt im Ordner `Playground` an.
-- **Trenne im Bericht**, was du ausgeführt und beobachtet hast, von dem, was du nur aus dem Code schließt.
+- **No motor movement.** Send at most `INFO` and `STATUS` to the Nano. No `ZERO`, `NEXT`, `RUN`, `JOG`, `SPIN`.
+- **Camera read-only.** If the camera is connected, login and reading the properties are permitted. Do not release the shutter and do not adjust anything unless the user explicitly allows it.
+- **Test without hardware wherever possible.** Sequences can be reproduced with a mock for `serial.Serial` and a substituted camera class. Back up every finding with a concrete sequence or a small proof script.
+- **Working files** belong in `Scan-Ninja-3D\.work` and are deleted at the end. Do not create anything directly in the `Playground` folder.
+- **In the report, separate** what you executed and observed from what you only infer from the code.
 
-## Ergebnis
+## Result
 
-Lege den Bericht als `Codex-Pruefbericht-Kamera.md` im Projektordner **3D Scanner** ab. Ordne die Befunde nach Schwere. Jeder Befund enthält:
+Save the report as `Codex-Pruefbericht-Kamera.md` in the project folder **3D Scanner**. Order the findings by severity. Each finding contains:
 
-- Datei und Zeile,
-- den Ablauf, der zum Fehler führt (Eingaben oder Zustand, dann falsches Ergebnis),
-- ob er nachgestellt oder aus dem Code geschlossen ist,
-- einen knappen Vorschlag zur Behebung.
+- file and line,
+- the sequence that leads to the bug (inputs or state, then wrong result),
+- whether it was reproduced or inferred from the code,
+- a brief proposal for a fix.
 
-Schließe mit einer Liste der Schwerpunkte, bei denen du nichts gefunden hast, und einer Liste dessen, was du nicht prüfen konntest.
+Close with a list of the focus areas where you found nothing, and a list of what you were unable to check.

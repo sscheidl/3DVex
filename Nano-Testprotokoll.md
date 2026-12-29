@@ -1,37 +1,37 @@
-# Inbetriebnahme des AZ-Delivery Nano V3
+# Commissioning the AZ-Delivery Nano V3
 
-**Ergebnis.** Der Nano lässt sich über USB programmieren. AVRDUDE hat den geschriebenen Flash-Inhalt vollständig verifiziert. Am Board wurde das wiederkehrende Doppelblinken der eingebauten LED „L“ (D13) beobachtet.
+**Result.** The Nano can be programmed over USB. AVRDUDE fully verified the flash contents written. On the board, the recurring double blink of the built-in LED "L" (D13) was observed.
 
-| Prüfung | Ergebnis |
+| Check | Result |
 | --- | --- |
-| USB-Erkennung unter Windows | `USB-SERIAL CH340 (COM8)`, Status „Gestartet“, USB-ID `1A86:7523` |
-| Serieller Zugriff | In der Codex-Sandbox meldete PowerShell „Access to the path 'COM8' is denied“. Außerhalb der Sandbox ließ sich COM8 öffnen. Beim erfolgreichen Upload war der Port frei. |
-| Upload mit Standardprofil `ATmega328P` | Bei 115200 Baud keine Synchronisierung mit dem Bootloader (`resp=0x00`) |
-| Upload mit `ATmega328P (Old Bootloader)` | Bei 57600 Baud erfolgreich. AVRDUDE meldete die Gerätesignatur `1E 95 0F` und verifizierte alle 968 geschriebenen Bytes. |
-| Sketch-Ausführung | LED „L“ blinkt zweimal kurz und wiederholt das Muster nach rund 1,55 Sekunden Pause. Am Board bestätigt. |
+| USB detection under Windows | `USB-SERIAL CH340 (COM8)`, status "Started", USB ID `1A86:7523` |
+| Serial access | In the Codex sandbox, PowerShell reported "Access to the path 'COM8' is denied". Outside the sandbox COM8 could be opened. The port was free during the successful upload. |
+| Upload with the default profile `ATmega328P` | No synchronisation with the bootloader at 115200 baud (`resp=0x00`) |
+| Upload with `ATmega328P (Old Bootloader)` | Successful at 57600 baud. AVRDUDE reported the device signature `1E 95 0F` and verified all 968 bytes written. |
+| Sketch execution | LED "L" blinks briefly twice and repeats the pattern after a pause of about 1.55 seconds. Confirmed on the board. |
 
-## Einstellungen für den Drehteller
+## Settings for the turntable
 
-- Board **Arduino Nano**, Prozessor **ATmega328P (Old Bootloader)**, Upload über den aktuell in Windows angezeigten CH340-Port. Bei diesem Test war das **COM8**. [Arduino-Hilfe zur Prozessorauswahl](https://support.arduino.cc/hc/en-us/articles/4401874304274-Select-the-right-processor-for-Arduino-Nano)
-- Der [Blink-Sketch](NanoBlink/NanoBlink.ino) wurde mit Arduino AVR Boards 1.8.8 kompiliert und mit AVRDUDE 8.0-arduino.1 über den vorhandenen Bootloader geladen. Fuse-Bits, Bootloader und USBasp blieben unangetastet.
-- Offen sind die Prüfung der weiteren Pins und ihrer Lötstellen, die Kalibrierung und der Lasttest am Drehteller sowie die Synchronisierung mit der Sony RX100 IV.
+- Board **Arduino Nano**, processor **ATmega328P (Old Bootloader)**, upload via the CH340 port currently shown in Windows. In this test that was **COM8**. [Arduino help on processor selection](https://support.arduino.cc/hc/en-us/articles/4401874304274-Select-the-right-processor-for-Arduino-Nano)
+- The [blink sketch](NanoBlink/NanoBlink.ino) was compiled with Arduino AVR Boards 1.8.8 and uploaded with AVRDUDE 8.0-arduino.1 via the existing bootloader. Fuse bits, bootloader and USBasp were left untouched.
+- Still open are the check of the remaining pins and their solder joints, the calibration and load test on the turntable, and the synchronisation with the Sony RX100 IV.
 
-## Kurzer Motortest über USB
+## Short motor test over USB
 
-Der Sketch `DrehtellerMotor` wurde auf COM8 geladen. Bei der Versorgung des ULN2003 über den `5V`-Pin des USB-versorgten Nano meldete die Steuerung nach `JOG 256` jeweils `JOG DONE` und anschließend `IDLE`. Am Aufbau wurde bestätigt, dass sich die Motorwelle ein Stück dreht und wieder stehen bleibt.
+The `DrehtellerMotor` sketch was uploaded on COM8. With the ULN2003 powered from the `5V` pin of the USB-powered Nano, the controller reported `JOG DONE` and then `IDLE` after each `JOG 256`. It was confirmed on the setup that the motor shaft turns a little and then stops again.
 
-Mit derselben Versorgung lief auch `JOG 4096` vollständig durch. Der Nano meldete `JOG DONE` und anschließend `IDLE`. Die Welle drehte sich nach Beobachtung ungefähr einmal. Ohne Markierung blieb die genaue Rückkehr zur Ausgangsposition offen.
+With the same supply, `JOG 4096` also ran to completion. The Nano reported `JOG DONE` and then `IDLE`. By observation, the shaft turned approximately once. Without a mark, the exact return to the starting position remained open.
 
-## Motortest mit gedrucktem Teller
+## Motor test with the printed platter
 
-Mit dem leichten gedruckten Teller und weiterhin 5 V über den USB-versorgten Nano lief `JOG 12288` durch. Der Nano blieb während der rund 62 Sekunden über COM8 erreichbar und bestätigte alle 12.288 ausgegebenen Halbschritte sowie den anschließenden Leerlauf. Der Teller drehte sich nach Beobachtung durchgängig und gleichmäßig, mit leicht spürbarer Schrittstruktur. Die genaue Rückkehr zur Startposition und die Wiederholgenauigkeit des Winkelrasters bleiben zu messen.
+With the light printed platter and still 5 V via the USB-powered Nano, `JOG 12288` ran to completion. The Nano remained reachable via COM8 during the roughly 62 seconds and confirmed all 12,288 half steps issued as well as the subsequent idle state. By observation, the platter turned continuously and evenly, with a slightly perceptible step structure. The exact return to the start position and the repeatability of the angular grid remain to be measured.
 
-## Kalibrierfahrt über vier Umdrehungen
+## Calibration run over four revolutions
 
-Mit dem gedruckten Teller und USB-Versorgung lief `JOG 16452` durch, entsprechend vier Umdrehungen mit je 4113 Halbschritten. Der Nano blieb über COM8 erreichbar und meldete am Ende `JOG DONE` und `IDLE`. Der Teller startete etwa 2 mm vor der Marke und endete nahezu deckungsgleich mit ihr. Damit betrug die beobachtete Änderung rund 2 mm über vier Umdrehungen, im Mittel rund 0,5 mm pro Runde in Fahrtrichtung. Die Genauigkeit bei geschätzt 3 mm mechanischem Spiel je Richtung wurde für den Anwendungsfall als ausreichend bestätigt. Der Sketch verwendet jetzt 4113 Halbschritte pro Umdrehung. Der Upload auf COM8 ist verifiziert, und `STATUS` bestätigte den Leerlauf. Die Wiederholgenauigkeit an den einzelnen Rasterpositionen bleibt zu prüfen.
+With the printed platter and USB power, `JOG 16452` ran to completion, corresponding to four revolutions of 4113 half steps each. The Nano remained reachable via COM8 and reported `JOG DONE` and `IDLE` at the end. The platter started about 2 mm before the mark and ended almost exactly aligned with it. The observed change was therefore about 2 mm over four revolutions, on average about 0.5 mm per revolution in the direction of travel. With an estimated 3 mm of mechanical play in each direction, the accuracy was confirmed as sufficient for the application. The sketch now uses 4113 half steps per revolution. The upload on COM8 is verified, and `STATUS` confirmed the idle state. The repeatability at the individual grid positions remains to be checked.
 
-## Rasterlauf und Windows-App
+## Grid run and Windows app
 
-Beim Rasterlauf mit 24 Positionen meldete der Nano `READY 0` bis `READY 23` und `DONE` bei insgesamt 4113 Halbschritten. Der Teller stand anschließend etwa 1–2 mm hinter der Startmarke.
+In the grid run with 24 positions, the Nano reported `READY 0` to `READY 23` and `DONE` at a total of 4113 half steps. The platter then stood about 1–2 mm past the start mark.
 
-Der für die [Windows-App](DrehtellerApp/README.md) erweiterte Sketch wurde auf COM8 geladen und im Flash verifiziert. Die App erkannte COM8 automatisch und las am echten Nano Protokollversion, 4113 Halbschritte, 24 Standardpositionen und Leerlauf aus. Richtungswechsel, Rastergrößen, Dauerlauf mit Verbindungsüberwachung und Stopp wurden in der Simulation geprüft. Die Fahrprüfung über die App am montierten Teller steht aus.
+The sketch extended for the [Windows app](Scan-Ninja-3D/README.md) was uploaded on COM8 and verified in flash. The app detected COM8 automatically and read protocol version, 4113 half steps, 24 default positions and idle state from the real Nano. Direction changes, grid sizes, continuous run with connection monitoring, and stop were checked in simulation. The movement test via the app on the mounted platter is still pending.
