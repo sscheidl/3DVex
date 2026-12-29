@@ -1,8 +1,8 @@
 # Scan-Ninja 3D for Windows
 
-Start `Scan-Ninja-3D.exe` with a double click. The EXE is portable (Windows x64) and contains Python, Tk, `pyserial`, `comtypes` and `pillow`. The target PC only needs the CH340 driver for the Nano. The first start takes a few seconds because the EXE unpacks itself into a temporary folder.
+Start `Scan-Ninja-3D.exe` with a double click. The EXE is portable (Windows x64) and contains Python, Tk, `pyserial`, `comtypes`, `pillow` and `numpy`. The target PC only needs the CH340 driver for the Nano. The first start takes a few seconds because the EXE unpacks itself into a temporary folder.
 
-Alternatively [Start-Scan-Ninja.cmd](Start-Scan-Ninja.cmd) starts the Python version. It needs Python 3 with Tk, `pyserial`, `comtypes` and `pillow` (`python -m pip install pyserial comtypes pillow`).
+Alternatively [Start-Scan-Ninja.cmd](Start-Scan-Ninja.cmd) starts the Python version. It needs Python 3 with Tk, `pyserial`, `comtypes`, `pillow` and `numpy` (`python -m pip install pyserial comtypes pillow numpy`).
 
 ## Options and help
 
@@ -40,7 +40,7 @@ The camera hands every picture straight to the PC. The app saves single photos a
 - **ISO**, **Aperture** and **Shutter speed** show the camera's values and change them. The mode dial has to be on **M** for this (in A and S only part of them can be changed). Via USB the camera only accepts single steps, so the app steps towards the chosen value. That takes about 0.8 seconds per third of a stop. If the lens does not allow a value, the camera stops at the limit and the app shows the value reached.
 - The **Last photo** area shows the most recent picture, for RAW the preview embedded in the file.
 
-The app stores target folder, file format, language and colour scheme in `%APPDATA%\Drehteller\einstellungen.json`.
+The app stores target folder, file format, language, colour scheme and the mask option in `%APPDATA%\Drehteller\einstellungen.json`.
 
 ### Over Wi-Fi
 
@@ -56,6 +56,27 @@ The app stores target folder, file format, language and colour scheme in `%APPDA
 
 Before each photo the app half-presses the shutter button. With autofocus the camera therefore refocuses at every position. For even series focus once and then set manual focus, fixed exposure and fixed white balance on the camera.
 
+### Masks for photogrammetry
+
+Photogrammetry software needs a mask per photo that separates the object from table and background. The app creates these masks itself, without AI, because camera and background stand still and only the object turns:
+
+1. All photos of a series are combined into a median picture. Where single photos differ from it, something moves. That is the zone of the object.
+2. This zone is filled row by row from the background to its left and right. The result is a picture of the empty table.
+3. Everything that differs from the empty table belongs to the object. Spots that are only a little darker but have the same colour count as shadow.
+
+The mask is saved next to the photo as `<photo name>.mask.png` (for example `foto-001.jpg.mask.png`): object white, everything else black, same size as the photo. Existing masks with that name are replaced.
+
+- **Create masks after a grid run** is ticked by default and starts the calculation when a series via USB is complete. It runs in the background and takes about 1.3 seconds per 17-megapixel photo.
+- **Masks for folder …** creates the masks for an existing series folder.
+- `Scan-Ninja-3D.exe --masken <folder>` does the same without a window.
+
+Conditions and limits:
+
+- Masks are only made from JPG. Use JPG or RAW + JPG.
+- Camera, lighting and exposure must not change during the series. Use manual exposure and fixed white balance.
+- An object that looks the same from every direction (a plain vase) shows no movement. For such objects take a photo of the empty table with the same settings and put it into the series folder as `leerbild.jpg`. It then replaces steps 1 and 2.
+- An object in the colour of the table or background cannot be separated where they touch. A background that contrasts with the object helps.
+
 For diagnosis without a window, `Scan-Ninja-3D.exe --kameratest <folder>` writes a test photo and the file `kameratest.txt` into the given folder.
 
 ## Files
@@ -66,6 +87,7 @@ For diagnosis without a window, `Scan-Ninja-3D.exe --kameratest <folder>` writes
 | [texte.py](texte.py) | Interface texts. German is the source, the English translation sits next to it |
 | [sony_usb.py](sony_usb.py) | Camera via USB. Sends Sony's PTP commands through the Windows interface for portable devices, needs `comtypes` |
 | [sony.py](sony.py) | Camera over Wi-Fi, standard library only |
+| [masken.py](masken.py) | Masks for a photo series, needs `numpy` |
 | [icon.py](icon.py) | Draws the app icon into `assets/` (`python -B icon.py`) |
 | [tests.py](tests.py) | Tests with mock camera and mock Nano (`python -B tests.py`) |
 
@@ -73,7 +95,7 @@ The version number is `VERSION` in `drehteller.py`.
 
 ## Building the EXE
 
-Requirements on the build PC: Windows x64, Python 3 x64 with Tk in `PATH`, plus `pyserial`, `comtypes`, `pillow` and `pyinstaller` (`python -m pip install pyserial comtypes pillow pyinstaller`). Built with Python 3.12.10, Tk 8.6, pyserial 3.5, comtypes 1.5.1, Pillow 12.3.0 and PyInstaller 6.19.0.
+Requirements on the build PC: Windows x64, Python 3 x64 with Tk in `PATH`, plus `pyserial`, `comtypes`, `pillow`, `numpy` and `pyinstaller` (`python -m pip install pyserial comtypes pillow numpy pyinstaller`). Built with Python 3.12.10, Tk 8.6, pyserial 3.5, comtypes 1.5.1, Pillow 12.3.0, numpy 2.0.2 and PyInstaller 6.19.0.
 
 Run it with a double click on [Build-Scan-Ninja.cmd](Build-Scan-Ninja.cmd) or from any directory:
 
@@ -84,6 +106,13 @@ Run it with a double click on [Build-Scan-Ninja.cmd](Build-Scan-Ninja.cmd) or fr
 The script turns `drehteller.py` into a single windowed EXE (`--onefile --windowed`) with the app icon and the `assets` folder embedded, and puts it next to the script as `Scan-Ninja-3D.exe`. Intermediate files and the PyInstaller cache live in `Scan-Ninja-3D\.build` during the build and are deleted at the end, also after an error. Close the running app before building, otherwise the EXE cannot be replaced.
 
 ## Checks
+
+### Version 0.3.0 on 2026-12-29 (masks)
+
+- **Real series:** 24 photos of a small blue figure on the white turntable (5472 × 3080). The masks were compared with a set of good reference masks for the same photos: 96 % overlap on average, 94 % at worst. The table is excluded in all 24 masks. The differences are a rim of one to two pixels and one spot where the reference had a hole in the figure. The automatic masks of the photogrammetry software had included the table in every photo.
+- **Time:** 31 seconds for the 24 photos.
+- **Tests:** 19 tests, all passed. The three new ones use painted series: object in front of table, backdrop fold and shadow, an object that looks the same from every side with and without `leerbild.jpg`, an empty folder, and the background job in the app.
+- **Not checked:** masks straight after a grid run with the real camera, other objects (pale, glossy, transparent), and whether the photogrammetry software gets a better model from these masks.
 
 ### Version 0.2.0 on 2026-12-29
 

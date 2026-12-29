@@ -17,6 +17,7 @@ import serial
 from PIL import Image, ImageOps, ImageTk
 from serial.tools import list_ports
 
+import masken
 from sony import Camera, CameraError
 from sony_usb import FORMATS, ISO_AUTO, UsbCamera, comparable
 import texte
@@ -24,7 +25,7 @@ from texte import LANGUAGES, MANUAL, MIT, NOTICE, tr, tr_error
 
 
 APP = "Scan-Ninja 3D"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 DEVELOPER = "sscheidl"
 REPO = "https://github.com/sscheidl/3DVex"
 # In der EXE liegen die Beigaben im Entpackordner von PyInstaller.
@@ -180,6 +181,9 @@ class Drehteller:
         self.unit = tk.StringVar()
         self.camera_state = tk.StringVar(value=tr("Kamera nicht verbunden"))
         self.auto_shoot = tk.BooleanVar(value=True)
+        self.auto_masks = tk.BooleanVar(value=self.settings.get("masken") != "nein")
+        self.mask_busy = False
+        self.mask_events = queue.Queue()
         saved_format = self.settings.get("format")
         self.format = tk.StringVar(value=saved_format if saved_format in FORMATS else "JPG")
         self.folder_text = tk.StringVar(value=str(self.folder))
@@ -191,11 +195,12 @@ class Drehteller:
             root.iconbitmap(default=str(ASSETS / "scan-ninja.ico"))
         except tk.TclError:
             pass  # Ohne Icon-Datei bleibt das Tk-Symbol.
-        root.geometry("1010x800")
-        root.minsize(1010, 800)
+        root.geometry("1010x840")
+        root.minsize(1010, 840)
         self.build()
         self.mode.trace_add("write", lambda *_: self.sync_controls())
         self.reverse.trace_add("write", lambda *_: self.draw())
+        self.auto_masks.trace_add("write", lambda *_: self.save_settings())
         self.scan_ports()
         self.sync_controls()
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -366,6 +371,10 @@ class Drehteller:
         cell(ttk.Label(camera, textvariable=self.folder_text, style="Status.TLabel", wraplength=290), 5, 1, 2)
         cell(ttk.Checkbutton(camera, text=tr("Beim Rasterlauf an jeder Position auslösen"),
                              variable=self.auto_shoot), 6, 0, 3)
+        cell(ttk.Checkbutton(camera, text=tr("Nach dem Rasterlauf Masken erstellen"),
+                             variable=self.auto_masks), 7, 0, 2)
+        self.mask_button = cell(ttk.Button(camera, text=tr("Masken für Ordner …"), command=self.choose_masks),
+                                7, 2)
 
         position = ttk.LabelFrame(right, text=tr("Position"), padding=(10, 4, 10, 8))
         position.pack(expand=True, fill="both", pady=(0, 12))
@@ -640,13 +649,15 @@ class Drehteller:
             return {}
         # Nur Werte vom erwarteten Typ übernehmen, für alles andere gelten die Vorgaben.
         return {key: value for key, value in settings.items()
-                if key in ("ordner", "format", "sprache", "design") and isinstance(value, str) and value.strip()}
+                if key in ("ordner", "format", "sprache", "design", "masken")
+                and isinstance(value, str) and value.strip()}
 
     def save_settings(self):
         try:
             SETTINGS.parent.mkdir(parents=True, exist_ok=True)
             write_safely(SETTINGS, json.dumps({"ordner": str(self.folder), "format": self.format.get(),
-                                               "sprache": texte.language, "design": self.theme},
+                                               "sprache": texte.language, "design": self.theme,
+                                               "masken": "ja" if self.auto_masks.get() else "nein"},
                                               ensure_ascii=False, indent=1))
         except OSError:
             pass  # Ohne gespeicherte Einstellungen gelten beim nächsten Start die Vorgaben.
@@ -659,6 +670,45 @@ class Drehteller:
             self.folder_text.set(str(self.folder))
             self.scan_folder = self.series = None  # Eine unterbrochene Serie wird im neuen Ordner nicht fortgesetzt.
             self.save_settings()
+
+    def choose_masks(self):
+        start = self.folder if self.folder.is_dir() else Path.home()
+        chosen = filedialog.askdirectory(parent=self.root, initialdir=str(start),
+                                         title=tr("Ordner mit einer Fotoserie für Masken"))
+        if chosen:
+            self.make_masks(Path(chosen))
+
+    def make_masks(self, folder):
+        """Erstellt im Hintergrund zu jedem JPG des Ordners eine Maske."""
+        if self.mask_busy:
+            return
+        self.mask_busy = True
+        self.say("Erstelle Masken …")
+        self.sync_controls()
+
+        def job():
+            try:
+                written = masken.create_masks(folder, lambda done, total: self.mask_events.put((done, total, None)))
+                self.mask_events.put((len(written), None, None))
+            except masken.MaskError as error:
+                self.mask_events.put((None, None, str(error)))
+            except Exception as error:  # Der Thread darf die Schaltfläche nie gesperrt zurücklassen.
+                self.mask_events.put((None, None, tr("Masken konnten nicht erstellt werden: {error}").format(
+                    error=error)))
+
+        self.mask_folder = folder
+        threading.Thread(target=job, daemon=True).start()
+
+    def mask_event(self, done, total, error):
+        if total is not None:
+            self.say("Erstelle Masken … {done} von {total}", done=done, total=total)
+            return
+        self.mask_busy = False
+        if error:
+            self.message.set(error)
+        else:
+            self.say("{count} Masken erstellt. Ordner: {folder}", count=done, folder=self.mask_folder)
+        self.sync_controls()
 
     def apply_format(self):
         self.save_settings()
@@ -901,6 +951,7 @@ class Drehteller:
         self.format_box.configure(state="disabled" if self.camera_busy or scanning
                                   or (self.camera and not isinstance(self.camera, UsbCamera)) else "readonly")
         self.folder_button.configure(state="disabled" if scanning else "normal")
+        self.mask_button.configure(state="disabled" if scanning or self.mask_busy else "normal")
         usable = isinstance(self.camera, UsbCamera) and not self.camera_busy and not scanning
         for box in self.exposure_boxes.values():
             box.configure(state="readonly" if usable else "disabled")
@@ -960,6 +1011,8 @@ class Drehteller:
                          if isinstance(self.camera, UsbCamera) else "")
                 self.message.set(tr("Rasterlauf abgeschlossen. {photos} Fotos aufgenommen.").format(
                     photos=self.photos) + saved)
+                if self.auto_masks.get() and isinstance(self.camera, UsbCamera):
+                    self.make_masks(self.scan_folder)
                 self.series = self.scan_folder = None
             if line == "STOPPED" and self.on_disconnected is not None:
                 self.finish_disconnect()
@@ -978,6 +1031,8 @@ class Drehteller:
         now = time.monotonic()
         while not self.camera_events.empty():
             self.camera_event(*self.camera_events.get())
+        while not self.mask_events.empty() and not self.closing:
+            self.mask_event(*self.mask_events.get())
         if self.port is not None:
             try:
                 self.rx.extend(self.port.read(min(self.port.in_waiting, 1024)))
@@ -1077,6 +1132,13 @@ def camera_test(folder):
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--kameratest":
         camera_test(sys.argv[2])
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "--masken":  # Masken für einen Serienordner, ohne Fenster.
+        try:
+            masken.create_masks(sys.argv[2])
+        except masken.MaskError as error:
+            (Path(sys.argv[2]) / "masken-fehler.txt").write_text(str(error), encoding="utf-8")
+            sys.exit(1)
         return
     try:  # Eigene Kennung, damit die Taskleiste auch ohne EXE das App-Icon zeigt.
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("sscheidl.ScanNinja3D")

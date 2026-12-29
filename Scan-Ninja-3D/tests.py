@@ -14,7 +14,10 @@ import tkinter as tk
 import traceback
 from pathlib import Path
 
+from PIL import Image, ImageDraw
+
 import drehteller
+import masken
 import sony
 import sony_usb
 from sony import CameraError
@@ -498,6 +501,88 @@ def test_sprache_und_farbschema_umschalten():
     assert drehteller.texte.language == "en" and app.theme == "dunkel" and app.mode.get() == "Grid run"
     app.set_options("de", "hell")
     assert app.mode.get() == "Rasterlauf" and drehteller.tr_error("x") == "x"
+    root.destroy()
+    drehteller.SETTINGS.unlink()
+
+
+# ---- Masken ----
+
+def scene(folder, name, width=None, angle=0):
+    """Malt Hintergrund, Teller und (mit width) ein Objekt, das je nach Drehung anders breit ist."""
+    image = Image.new("RGB", (1400, 800), (225, 226, 232))
+    pen = ImageDraw.Draw(image)
+    pen.rectangle((0, 560, 1400, 800), fill=(150, 120, 70))             # Tischplatte
+    pen.ellipse((400, 480, 1000, 700), fill=(240, 240, 235))            # Drehteller
+    pen.line((0, 300, 1400, 280), fill=(205, 206, 212), width=3)        # Falte im Hintergrund
+    truth = Image.new("L", image.size, 0)
+    if width:
+        for canvas, fill in ((pen, (70, 90, 200)), (ImageDraw.Draw(truth), 255)):
+            canvas.ellipse((700 - width, 300, 700 + width, 600), fill=fill)
+            canvas.ellipse((700 + angle - 30, 230, 700 + angle + 30, 330), fill=fill)
+        pen.ellipse((700 - width, 585, 700 + width + 40, 615), fill=(205, 205, 200))  # Schatten auf dem Teller
+        pen.ellipse((700 - width, 300, 700 + width, 598), fill=(70, 90, 200))
+    folder.mkdir(parents=True, exist_ok=True)
+    image.save(folder / name, quality=92)
+    return truth
+
+
+def overlap(mask_file, truth):
+    with Image.open(mask_file) as image:
+        assert image.size == truth.size and image.mode == "L", (image.size, image.mode)
+        pairs = list(zip(image.tobytes(), truth.tobytes()))
+        both = sum(1 for a, b in pairs if a > 127 and b > 127)
+        either = sum(1 for a, b in pairs if a > 127 or b > 127)
+    return both / either
+
+
+def test_masken_aus_der_serie():
+    folder = WORK / "masken1"
+    truths = [scene(folder, f"foto-{number + 1:03d}.jpg", 60 + 12 * (number % 5), 25 * (number % 4) - 40)
+              for number in range(8)]
+    steps = []
+    written = masken.create_masks(folder, lambda done, total: steps.append((done, total)))
+    assert [file.name for file in written] == [f"foto-{n:03d}.jpg.mask.png" for n in range(1, 9)], written
+    assert steps[-1] == (8, 8) and len(steps) == 8
+    scores = [overlap(file, truth) for file, truth in zip(written, truths)]
+    assert min(scores) > 0.93, scores   # Teller, Tischplatte und Schatten gehören nicht zur Maske.
+
+
+def test_masken_mit_leerbild_und_fehler():
+    folder = WORK / "masken2"
+    truths = [scene(folder, f"foto-{number + 1:03d}.jpg", 80) for number in range(4)]  # sieht immer gleich aus
+    try:
+        masken.create_masks(folder)
+        raise AssertionError("MaskError erwartet")
+    except masken.MaskError as error:
+        assert "leerbild.jpg" in str(error), error
+    scene(folder, "leerbild.jpg")
+    written = masken.create_masks(folder)
+    assert len(written) == 4 and min(overlap(file, truth) for file, truth in zip(written, truths)) > 0.93
+    for empty in (WORK / "masken3",):
+        empty.mkdir()
+        try:
+            masken.create_masks(empty)
+            raise AssertionError("MaskError erwartet")
+        except masken.MaskError as error:
+            assert "keine JPG" in str(error), error
+
+
+def test_app_erstellt_masken_im_hintergrund():
+    folder = WORK / "masken4"
+    for number in range(6):
+        scene(folder, f"foto-{number + 1:03d}.jpg", 60 + 15 * (number % 4), 30 * (number % 3) - 30)
+    root, app, nano = app_with_nano(3)
+    assert app.auto_masks.get()
+    app.make_masks(folder)
+    assert app.mask_busy and str(app.mask_button["state"]) == "disabled"
+    pump(root, lambda: not app.mask_busy, seconds=60, text="Masken")
+    assert app.message.get().startswith("6 Masken erstellt"), app.message.get()
+    assert len(list(folder.glob("*.mask.png"))) == 6 and str(app.mask_button["state"]) == "normal"
+    app.make_masks(WORK / "gibt-es-nicht")
+    pump(root, lambda: not app.mask_busy, text="Maskenfehler")
+    assert "Masken konnten nicht erstellt werden" in app.message.get(), app.message.get()
+    app.auto_masks.set(False)
+    assert json.loads(drehteller.SETTINGS.read_text(encoding="utf-8"))["masken"] == "nein"
     root.destroy()
     drehteller.SETTINGS.unlink()
 

@@ -88,6 +88,26 @@ EN = {
     "Zielordner …": "Target folder …",
     "Zielordner für Fotos": "Target folder for photos",
     "Beim Rasterlauf an jeder Position auslösen": "Shoot at every position during a grid run",
+    "Nach dem Rasterlauf Masken erstellen": "Create masks after a grid run",
+    "Masken für Ordner …": "Masks for folder …",
+    "Ordner mit einer Fotoserie für Masken": "Folder with a photo series for masks",
+    "Erstelle Masken …": "Creating masks …",
+    "Erstelle Masken … {done} von {total}": "Creating masks … {done} of {total}",
+    "{count} Masken erstellt. Ordner: {folder}": "{count} masks created. Folder: {folder}",
+    "Masken konnten nicht erstellt werden: {error}": "The masks could not be created: {error}",
+    "Im Ordner liegen keine JPG-Fotos. Masken entstehen nur aus JPG.":
+        "The folder contains no JPG photos. Masks are only made from JPG.",
+    "Für Masken sind mindestens 4 Fotos nötig oder ein Foto des leeren Tellers mit dem Namen leerbild.jpg.":
+        "Masks need at least 4 photos, or a photo of the empty table named leerbild.jpg.",
+    "Die Fotos unterscheiden sich kaum. Für ein Objekt, das aus jeder Richtung gleich aussieht, ein Foto des "
+    "leeren Tellers als leerbild.jpg in den Ordner legen.":
+        "The photos hardly differ. For an object that looks the same from every direction, put a photo of the "
+        "empty table into the folder as leerbild.jpg.",
+    "Die Fotos im Ordner sind unterschiedlich groß: {name}": "The photos in the folder differ in size: {name}",
+    "Die Masken liegen als <Fotoname>.mask.png neben den Fotos. Sie entstehen automatisch nach einem "
+    "Rasterlauf oder über „Masken für Ordner …“ für eine vorhandene Serie.":
+        "The masks are saved next to the photos as <photo name>.mask.png. They are created automatically "
+        "after a grid run, or with “Masks for folder …” for an existing series.",
     "Anzahl": "Count",
     "Anzahl Schritte": "Number of steps",
     "Anzahl Runden": "Number of turns",
@@ -249,6 +269,8 @@ MANUAL = (
     "Betriebsart „Rasterlauf“ wählen und „Start“ klicken. Die App fotografiert, fährt weiter und wiederholt "
     "das bis zur vollen Umdrehung.",
     "„Stopp“ bricht jederzeit ab. Nach einem Kamerafehler setzt „Start“ an derselben Position fort.",
+    "Die Masken liegen als <Fotoname>.mask.png neben den Fotos. Sie entstehen automatisch nach einem "
+    "Rasterlauf oder über „Masken für Ordner …“ für eine vorhandene Serie.",
 )
 
 NOTICE = ("Scan-Ninja 3D ist ein unabhängiges Open-Source-Projekt und steht in keiner Verbindung zu Sony. Sony, "
